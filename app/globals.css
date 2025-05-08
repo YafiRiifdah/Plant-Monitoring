@@ -1,0 +1,227 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 240 10% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 3.9%;
+    --primary: 142.1 76.2% 36.3%;
+    --primary-foreground: 355.7 100% 97.3%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 240 5.9% 10%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
+    --ring: 142.1 76.2% 36.3%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    /* Futuristic dark theme */
+    --background: 230 25% 8%;
+    --foreground: 210 40% 98%;
+
+    --card: 232 30% 12%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 232 30% 12%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 160 100% 50%;
+    --primary-foreground: 210 40% 10%;
+
+    --secondary: 230 60% 20%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 232 20% 18%;
+    --muted-foreground: 210 40% 70%;
+
+    --accent: 230 60% 20%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 80% 50%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 230 25% 20%;
+    --input: 230 25% 20%;
+    --ring: 160 100% 50%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* Improved dark mode styles */
+.dark {
+  color-scheme: dark;
+}
+
+/* Remove outline flashes during theme transition */
+* {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+/* Futuristic dark mode enhancements */
+.dark .card,
+.dark [class*="card-"] {
+  background-color: hsl(var(--card));
+  border-color: hsl(var(--border));
+  box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.3), 0 0 10px 0 rgba(0, 255, 200, 0.05);
+}
+
+.dark .button,
+.dark [class*="button-"] {
+  border-color: hsl(var(--border));
+}
+
+.dark input,
+.dark select,
+.dark textarea {
+  background-color: hsl(232 30% 10%);
+  border-color: hsl(var(--border));
+}
+
+.dark table th,
+.dark table td {
+  border-color: hsl(var(--border));
+}
+
+/* Futuristic scrollbar for dark mode */
+.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: hsl(232 30% 10%);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: hsl(230 60% 30%);
+  border-radius: 4px;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: hsl(160 100% 40%);
+}
+
+/* Futuristic glow effects */
+.dark .primary-glow {
+  box-shadow: 0 0 10px 1px rgba(0, 255, 200, 0.3);
+}
+
+.dark [data-state="active"] {
+  box-shadow: 0 0 8px 0 rgba(0, 255, 200, 0.3);
+}
+
+.dark button:hover,
+.dark a:hover {
+  text-shadow: 0 0 8px rgba(0, 255, 200, 0.5);
+}
+
+.dark .bg-primary {
+  box-shadow: 0 0 15px 0 rgba(0, 255, 200, 0.3);
+}
+
+/* Futuristic card hover effects */
+.dark .card:hover {
+  box-shadow: 0 8px 25px 0 rgba(0, 0, 0, 0.4), 0 0 15px 0 rgba(0, 255, 200, 0.1);
+  transform: translateY(-2px);
+  transition: all 0.3s ease;
+}
+
+/* Futuristic tab styles */
+.dark [role="tablist"] {
+  background-color: hsl(232 30% 15%);
+  border: 1px solid hsl(230 25% 20%);
+  box-shadow: 0 4px 10px 0 rgba(0, 0, 0, 0.2), inset 0 0 5px 0 rgba(0, 255, 200, 0.05);
+}
+
+.dark [role="tab"][data-state="active"] {
+  background-color: hsl(160 80% 20%);
+  color: hsl(210 40% 98%);
+  box-shadow: 0 0 10px 0 rgba(0, 255, 200, 0.2);
+}
+
+.dark [role="tab"]:hover:not([data-state="active"]) {
+  background-color: hsl(230 30% 25%);
+}
+
+/* Futuristic progress bars */
+.dark progress,
+.dark [role="progressbar"],
+.dark .progress,
+.dark .h-2.w-full.rounded-full.bg-muted {
+  background-color: hsl(232 30% 15%);
+  border: 1px solid hsl(230 25% 20%);
+  box-shadow: inset 0 0 5px 0 rgba(0, 0, 0, 0.3);
+}
+
+.dark progress::-webkit-progress-value,
+.dark [role="progressbar"] > div,
+.dark .progress > div,
+.dark .h-2.w-full.rounded-full.bg-muted > div {
+  box-shadow: 0 0 8px 0 rgba(0, 255, 200, 0.3);
+}
+
+/* Futuristic chart styles */
+.dark canvas {
+  filter: drop-shadow(0 0 5px rgba(0, 255, 200, 0.1));
+}
+
+/* Improved calendar styling for dark mode */
+.dark .rdp {
+  --rdp-background-color: hsl(var(--card));
+  --rdp-accent-color: hsl(var(--primary));
+  --rdp-accent-color-dark: hsl(var(--primary));
+  --rdp-accent-color-hover: hsl(var(--primary) / 0.8);
+  --rdp-background-color-hover: hsl(var(--muted));
+  --rdp-outline: 2px solid hsl(var(--primary) / 0.2);
+  --rdp-outline-selected: 2px solid hsl(var(--primary));
+}
+
+.dark .rdp-day_selected {
+  box-shadow: 0 0 6px 0 rgba(0, 255, 200, 0.3);
+}
+
+.dark .rdp-day:hover:not(.rdp-day_selected) {
+  background-color: hsl(var(--muted));
+  box-shadow: 0 0 4px 0 rgba(0, 255, 200, 0.2);
+}
+
+.dark .rdp-caption {
+  box-shadow: 0 1px 0 0 rgba(0, 255, 200, 0.1);
+}
+
+.dark .rdp-head_cell {
+  color: hsl(var(--primary) / 0.8);
+  font-weight: 500;
+}
+
+/* Improve calendar spacing on mobile */
+@media (max-width: 640px) {
+  .rdp-month {
+    padding: 0.5rem;
+  }
+
+  .rdp-caption {
+    padding: 0 0.5rem;
+  }
+}
