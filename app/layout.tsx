@@ -12,7 +12,7 @@ const inter = Inter({ subsets: ["latin"] })
 export const metadata: Metadata = {
   title: "GreenMonitor - IoT Greenhouse Monitoring",
   description: "Modern IoT monitoring system for greenhouse plants",
-    generator: 'v0.dev'
+    generator: 'v0.app'
 }
 
 export default function RootLayout({
