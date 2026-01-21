@@ -5,12 +5,32 @@ import type React from "react"
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BarChart3, Calendar, Droplets, History, Home, Leaf, Menu, Settings, Sun, Thermometer } from "lucide-react"
+import {
+  BarChart3,
+  Calendar,
+  Droplets,
+  History,
+  Home,
+  Leaf,
+  Menu,
+  Settings,
+  Sun,
+  Thermometer,
+  Sliders,
+  ChevronDown,
+  Gauge,
+  Zap,
+} from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Sidebar, SidebarContent, SidebarHeader } from "@/components/ui/sidebar"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 
 interface SidebarItemProps {
   href: string
@@ -27,7 +47,7 @@ function SidebarItem({ href, icon: Icon, title, isActive }: SidebarItemProps) {
         size="lg"
         className={cn(
           "w-full justify-start gap-3 font-normal",
-          isActive ? "bg-primary/10 text-primary" : "text-muted-foreground",
+          isActive ? "bg-primary/10 text-primary" : "text-muted-foreground"
         )}
       >
         <Icon className="h-5 w-5" />
@@ -37,8 +57,34 @@ function SidebarItem({ href, icon: Icon, title, isActive }: SidebarItemProps) {
   )
 }
 
+interface SidebarSubItemProps {
+  href: string
+  icon: React.ElementType
+  title: string
+  isActive?: boolean
+}
+
+function SidebarSubItem({ href, icon: Icon, title, isActive }: SidebarSubItemProps) {
+  return (
+    <Link href={href} className="w-full">
+      <Button
+        variant="ghost"
+        size="sm"
+        className={cn(
+          "w-full justify-start gap-3 font-normal pl-11",
+          isActive ? "bg-primary/10 text-primary" : "text-muted-foreground"
+        )}
+      >
+        <Icon className="h-4 w-4" />
+        <span>{title}</span>
+      </Button>
+    </Link>
+  )
+}
+
 export default function AppSidebar() {
   const [open, setOpen] = useState(false)
+  const [controlOpen, setControlOpen] = useState(true)
   const pathname = usePathname()
 
   const routes = [
@@ -89,6 +135,21 @@ export default function AppSidebar() {
     },
   ]
 
+  const controlSubRoutes = [
+    {
+      href: "/control",
+      icon: Zap,
+      title: "Device Control",
+    },
+    {
+      href: "/control/sensors",
+      icon: Gauge,
+      title: "Sensor Control",
+    },
+  ]
+
+  const isControlActive = pathname.startsWith("/control")
+
   return (
     <>
       {/* Mobile Sidebar */}
@@ -109,7 +170,55 @@ export default function AppSidebar() {
             </div>
             <ScrollArea className="flex-1 py-2">
               <div className="flex flex-col gap-1 px-2">
-                {routes.map((route) => (
+                {routes.slice(0, 1).map((route) => (
+                  <SidebarItem
+                    key={route.href}
+                    href={route.href}
+                    icon={route.icon}
+                    title={route.title}
+                    isActive={pathname === route.href}
+                  />
+                ))}
+
+                {/* Control Collapsible */}
+                <Collapsible open={controlOpen} onOpenChange={setControlOpen}>
+                  <CollapsibleTrigger asChild>
+                    <Button
+                      variant={isControlActive ? "secondary" : "ghost"}
+                      size="lg"
+                      className={cn(
+                        "w-full justify-start gap-3 font-normal",
+                        isControlActive
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      <Sliders className="h-5 w-5" />
+                      <span>Control</span>
+                      <ChevronDown
+                        className={cn(
+                          "ml-auto h-4 w-4 transition-transform",
+                          controlOpen && "rotate-180"
+                        )}
+                      />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="pt-1">
+                    <div className="flex flex-col gap-1">
+                      {controlSubRoutes.map((route) => (
+                        <SidebarSubItem
+                          key={route.href}
+                          href={route.href}
+                          icon={route.icon}
+                          title={route.title}
+                          isActive={pathname === route.href}
+                        />
+                      ))}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+
+                {routes.slice(1).map((route) => (
                   <SidebarItem
                     key={route.href}
                     href={route.href}
@@ -134,7 +243,55 @@ export default function AppSidebar() {
         </SidebarHeader>
         <SidebarContent className="px-2 py-4">
           <div className="flex flex-col gap-1">
-            {routes.map((route) => (
+            {routes.slice(0, 1).map((route) => (
+              <SidebarItem
+                key={route.href}
+                href={route.href}
+                icon={route.icon}
+                title={route.title}
+                isActive={pathname === route.href}
+              />
+            ))}
+
+            {/* Control Collapsible */}
+            <Collapsible open={controlOpen} onOpenChange={setControlOpen}>
+              <CollapsibleTrigger asChild>
+                <Button
+                  variant={isControlActive ? "secondary" : "ghost"}
+                  size="lg"
+                  className={cn(
+                    "w-full justify-start gap-3 font-normal",
+                    isControlActive
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  <Sliders className="h-5 w-5" />
+                  <span>Control</span>
+                  <ChevronDown
+                    className={cn(
+                      "ml-auto h-4 w-4 transition-transform",
+                      controlOpen && "rotate-180"
+                    )}
+                  />
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-1">
+                <div className="flex flex-col gap-1">
+                  {controlSubRoutes.map((route) => (
+                    <SidebarSubItem
+                      key={route.href}
+                      href={route.href}
+                      icon={route.icon}
+                      title={route.title}
+                      isActive={pathname === route.href}
+                    />
+                  ))}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+
+            {routes.slice(1).map((route) => (
               <SidebarItem
                 key={route.href}
                 href={route.href}
