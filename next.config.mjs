@@ -1,14 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Jangan abaikan error TypeScript saat production
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
+
+  // Default Next.js Image Optimization (WAJIB untuk Vercel)
   images: {
-    unoptimized: true,
-  },
- 
-  eslint: {
-    ignoreDuringBuilds: true,
+    unoptimized: false,
   },
 }
 
