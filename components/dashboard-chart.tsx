@@ -14,6 +14,7 @@ import {
   Filler,
   type ChartData,
   type ChartOptions,
+  type ChartDataset, // Tambahkan import ini
 } from "chart.js"
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
@@ -29,9 +30,7 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
   })
 
   useEffect(() => {
-    // This would be replaced with actual API calls to MainFlux
     const fetchData = async () => {
-      // Simulate API call
       await new Promise((resolve) => setTimeout(resolve, 500))
 
       const labels = Array.from({ length: 24 }, (_, i) => `${i}:00`)
@@ -45,7 +44,6 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
 
       switch (type) {
         case "temperature":
-          // Simulate temperature data (20-35°C)
           data = [24, 23, 22, 21, 20, 21, 23, 25, 27, 29, 31, 32, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22]
           borderColor = "rgb(239, 68, 68)"
           backgroundColor = "rgba(239, 68, 68, 0.1)"
@@ -54,7 +52,6 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
           optimalMax = Array(24).fill(30)
           break
         case "humidity":
-          // Simulate humidity data (30-70%)
           data = [45, 46, 48, 50, 52, 55, 57, 56, 54, 52, 50, 48, 46, 44, 42, 40, 42, 44, 46, 48, 50, 48, 46, 45]
           borderColor = "rgb(59, 130, 246)"
           backgroundColor = "rgba(59, 130, 246, 0.1)"
@@ -63,7 +60,6 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
           optimalMax = Array(24).fill(70)
           break
         case "soil":
-          // Simulate soil moisture data (20-60%)
           data = [45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22]
           borderColor = "rgb(245, 158, 11)"
           backgroundColor = "rgba(245, 158, 11, 0.1)"
@@ -72,11 +68,7 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
           optimalMax = Array(24).fill(70)
           break
         case "light":
-          // Simulate light intensity data (200-1000 lux)
-          data = [
-            200, 250, 300, 400, 500, 600, 700, 800, 900, 950, 1000, 950, 900, 850, 800, 750, 700, 650, 600, 500, 400,
-            300, 250, 200,
-          ]
+          data = [200, 250, 300, 400, 500, 600, 700, 800, 900, 950, 1000, 950, 900, 850, 800, 750, 700, 650, 600, 500, 400, 300, 250, 200]
           borderColor = "rgb(234, 179, 8)"
           backgroundColor = "rgba(234, 179, 8, 0.1)"
           label = "Light Intensity (lux)"
@@ -85,7 +77,8 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
           break
       }
 
-      const datasets = [
+      // PERBAIKAN DI SINI: Tambahkan tipe ChartDataset<"line">[]
+      const datasets: ChartDataset<"line">[] = [
         {
           label,
           data,
@@ -106,7 +99,7 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
             data: optimalMin,
             borderColor: "rgba(75, 192, 192, 0.5)",
             borderWidth: 1,
-            borderDash: [5, 5],
+            borderDash: [5, 5], // Sekarang tidak akan error
             fill: false,
             pointRadius: 0,
             tension: 0,
@@ -116,7 +109,7 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
             data: optimalMax,
             borderColor: "rgba(75, 192, 192, 0.5)",
             borderWidth: 1,
-            borderDash: [5, 5],
+            borderDash: [5, 5], // Sekarang tidak akan error
             fill: "-1",
             backgroundColor: "rgba(75, 192, 192, 0.1)",
             pointRadius: 0,
@@ -133,7 +126,6 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
 
     fetchData()
 
-    // Set up interval to refresh data every minute
     const intervalId = setInterval(() => {
       fetchData()
     }, 60000)
