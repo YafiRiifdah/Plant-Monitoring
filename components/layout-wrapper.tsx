@@ -7,19 +7,35 @@ import TopNav from "@/components/top-nav"
 
 export default function LayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const isLoginPage = pathname.toLowerCase() === "/login"  // Tambahkan .toLowerCase()
+  const isLoginPage = pathname.toLowerCase() === "/login"
 
+  // 🔐 Special layout untuk login (tanpa sidebar & nav)
   if (isLoginPage) {
-    return <main className="min-h-screen">{children}</main>
+    return (
+      <main className="min-h-screen w-full flex items-center justify-center">
+        {children}
+      </main>
+    )
   }
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-screen w-full">
+        
+        {/* Sidebar */}
         <AppSidebar />
-        <main className="flex-1 overflow-x-hidden pt-14 md:pt-0">
+
+        {/* Main Content */}
+        <main className="flex-1 w-full overflow-x-hidden flex flex-col">
+          
+          {/* Top Navigation */}
           <TopNav />
-          {children}
+
+          {/* Page Content */}
+          <div className="flex-1 w-full p-4 md:p-6">
+            {children}
+          </div>
+
         </main>
       </div>
     </SidebarProvider>

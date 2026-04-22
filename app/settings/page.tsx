@@ -1,338 +1,381 @@
 "use client"
 
-import type React from "react"
-
 import { useState } from "react"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { Slider } from "@/components/ui/slider"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge"
 
 export default function SettingsPage() {
-  const [mainfluxSettings, setMainfluxSettings] = useState({
-    url: "http://mainflux.example.com",
-    username: "admin",
-    password: "••••••••",
-    deviceId: "greenhouse-001",
-  })
-
-  const [thresholds, setThresholds] = useState({
-    temperature: { min: 20, max: 30 },
-    humidity: { min: 40, max: 70 },
-    soil: { min: 40, max: 70 },
-    light: { min: 500, max: 1000 },
+  const [preferences, setPreferences] = useState({
+    refreshInterval: 30,
+    timezone: "Asia/Jakarta",
+    dateFormat: "DD/MM/YYYY",
   })
 
   const [notifications, setNotifications] = useState({
-    email: true,
-    push: true,
-    sms: false,
-    emailAddress: "user@example.com",
-    phoneNumber: "+1234567890",
+    enableAlerts: true,
+    offlineAlerts: true,
+    automationAlerts: true,
+    warningAlerts: true,
   })
 
-  const handleMainfluxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setMainfluxSettings({
-      ...mainfluxSettings,
-      [e.target.name]: e.target.value,
-    })
+  const [account, setAccount] = useState({
+    profile: "User Name",
+    email: "user@example.com",
+    password: "",
+  })
+
+  const [systemInfo] = useState({
+    backendStatus: "Online",
+    mqttStatus: "Connected",
+    appVersion: "1.0.0",
+    lastSync: "2026-04-22 10:00",
+  })
+
+  const handlePrefChange = (key: string, value: string | number) => {
+    setPreferences((prev) => ({ ...prev, [key]: value }))
   }
 
-  const handleThresholdChange = (type: string, minmax: string, value: number[]) => {
-    setThresholds({
-      ...thresholds,
-      [type]: {
-        ...thresholds[type as keyof typeof thresholds],
-        [minmax]: value[0],
-      },
-    })
+  const handleNotifChange = (key: string, value: boolean) => {
+    setNotifications((prev) => ({ ...prev, [key]: value }))
   }
 
-  const handleNotificationChange = (key: string, value: any) => {
-    setNotifications({
-      ...notifications,
-      [key]: value,
-    })
+  const handleAccountChange = (key: string, value: string) => {
+    setAccount((prev) => ({ ...prev, [key]: value }))
+  }
+
+  const handleSavePreferences = () => {
+    console.log("Preferences saved:", preferences)
+  }
+
+  const handleSaveNotifications = () => {
+    console.log("Notifications saved:", notifications)
+  }
+
+  const handleUpdateProfile = () => {
+    console.log("Profile updated:", account)
+  }
+
+  const handleLogout = () => {
+    console.log("User logout")
+  }
+
+  const renderStatusBadge = (value: string) => {
+    const normalized = value.toLowerCase()
+
+    if (normalized === "online" || normalized === "connected") {
+      return <Badge className="bg-green-600 hover:bg-green-700">{value}</Badge>
+    }
+
+    if (normalized === "offline" || normalized === "disconnected") {
+      return <Badge variant="destructive">{value}</Badge>
+    }
+
+    return <Badge variant="secondary">{value}</Badge>
   }
 
   return (
-    <div className="flex flex-col w-full">
-      <div className="flex flex-col gap-4 p-4 md:p-6">
-        <div className="flex flex-col gap-2">
+    <div className="w-full">
+      <div className="space-y-6">
+        <div className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-          <p className="text-muted-foreground">Configure your greenhouse monitoring system.</p>
+          <p className="text-muted-foreground">
+            Pengaturan aplikasi, notifikasi, akun, dan informasi sistem.
+          </p>
         </div>
 
-        <div className="mx-auto max-w-4xl w-full">
-          <Tabs defaultValue="connection">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="connection">MainFlux Connection</TabsTrigger>
-              <TabsTrigger value="thresholds">Thresholds</TabsTrigger>
-              <TabsTrigger value="notifications">Notifications</TabsTrigger>
-            </TabsList>
+        <Tabs defaultValue="preferences" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 gap-2 md:grid-cols-4">
+            <TabsTrigger value="preferences">Preferences</TabsTrigger>
+            <TabsTrigger value="notifications">Notifications</TabsTrigger>
+            <TabsTrigger value="account">Account</TabsTrigger>
+            <TabsTrigger value="system">System Info</TabsTrigger>
+          </TabsList>
 
-            <TabsContent value="connection">
-              <Card>
-                <CardHeader>
-                  <CardTitle>MainFlux Connection Settings</CardTitle>
-                  <CardDescription>Configure your connection to the MainFlux IoT platform</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+          <TabsContent value="preferences" className="w-full">
+            <Card className="w-full">
+              <CardHeader>
+                <CardTitle>Preferences</CardTitle>
+                <CardDescription>
+                  Atur preferensi tampilan dan format data pada dashboard.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="url">MainFlux URL</Label>
-                    <Input id="url" name="url" value={mainfluxSettings.url} onChange={handleMainfluxChange} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="username">Username</Label>
+                    <Label htmlFor="refresh-interval">Refresh Interval (detik)</Label>
                     <Input
-                      id="username"
-                      name="username"
-                      value={mainfluxSettings.username}
-                      onChange={handleMainfluxChange}
+                      id="refresh-interval"
+                      type="number"
+                      min={5}
+                      max={3600}
+                      value={preferences.refreshInterval}
+                      onChange={(e) =>
+                        handlePrefChange("refreshInterval", Number(e.target.value))
+                      }
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      Menentukan seberapa sering data dashboard diperbarui.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Timezone</Label>
+                    <Select
+                      value={preferences.timezone}
+                      onValueChange={(value) => handlePrefChange("timezone", value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Pilih timezone" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Asia/Jakarta">Asia/Jakarta</SelectItem>
+                        <SelectItem value="Asia/Makassar">Asia/Makassar</SelectItem>
+                        <SelectItem value="Asia/Jayapura">Asia/Jayapura</SelectItem>
+                        <SelectItem value="UTC">UTC</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-sm text-muted-foreground">
+                      Digunakan untuk tampilan waktu pada histori dan sinkronisasi data.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 md:col-span-2">
+                    <Label>Date Format</Label>
+                    <Select
+                      value={preferences.dateFormat}
+                      onValueChange={(value) => handlePrefChange("dateFormat", value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Pilih format tanggal" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="DD/MM/YYYY">DD/MM/YYYY</SelectItem>
+                        <SelectItem value="MM/DD/YYYY">MM/DD/YYYY</SelectItem>
+                        <SelectItem value="YYYY-MM-DD">YYYY-MM-DD</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-sm text-muted-foreground">
+                      Menentukan format tanggal yang ditampilkan pada aplikasi.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+
+              <CardFooter>
+                <Button onClick={handleSavePreferences}>Simpan Preferences</Button>
+              </CardFooter>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="notifications" className="w-full">
+            <Card className="w-full">
+              <CardHeader>
+                <CardTitle>Notifications</CardTitle>
+                <CardDescription>
+                  Atur jenis notifikasi yang ingin ditampilkan pada dashboard.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-6">
+                <div className="rounded-lg border p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <Label htmlFor="enable-alerts">Enable Alerts</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Aktifkan atau nonaktifkan seluruh notifikasi sistem.
+                      </p>
+                    </div>
+                    <Switch
+                      id="enable-alerts"
+                      checked={notifications.enableAlerts}
+                      onCheckedChange={(checked) =>
+                        handleNotifChange("enableAlerts", checked)
+                      }
                     />
                   </div>
+                </div>
+
+                <div className="rounded-lg border p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <Label htmlFor="offline-alerts">Offline Alerts</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Tampilkan peringatan saat perangkat tidak mengirim data atau koneksi terputus.
+                      </p>
+                    </div>
+                    <Switch
+                      id="offline-alerts"
+                      checked={notifications.offlineAlerts}
+                      onCheckedChange={(checked) =>
+                        handleNotifChange("offlineAlerts", checked)
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-lg border p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <Label htmlFor="automation-alerts">Automation Alerts</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Tampilkan notifikasi saat sistem otomatis menyalakan atau mematikan aktuator.
+                      </p>
+                    </div>
+                    <Switch
+                      id="automation-alerts"
+                      checked={notifications.automationAlerts}
+                      onCheckedChange={(checked) =>
+                        handleNotifChange("automationAlerts", checked)
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-lg border p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <Label htmlFor="warning-alerts">Warning Alerts</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Tampilkan peringatan jika nilai sensor melewati batas normal.
+                      </p>
+                    </div>
+                    <Switch
+                      id="warning-alerts"
+                      checked={notifications.warningAlerts}
+                      onCheckedChange={(checked) =>
+                        handleNotifChange("warningAlerts", checked)
+                      }
+                    />
+                  </div>
+                </div>
+              </CardContent>
+
+              <CardFooter>
+                <Button onClick={handleSaveNotifications}>Simpan Notifikasi</Button>
+              </CardFooter>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="account" className="w-full">
+            <Card className="w-full">
+              <CardHeader>
+                <CardTitle>Account</CardTitle>
+                <CardDescription>
+                  Kelola informasi akun yang digunakan untuk mengakses dashboard.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2">
                   <div className="space-y-2">
+                    <Label htmlFor="profile">Profile</Label>
+                    <Input
+                      id="profile"
+                      value={account.profile}
+                      onChange={(e) => handleAccountChange("profile", e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={account.email}
+                      onChange={(e) => handleAccountChange("email", e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="password">Password</Label>
                     <Input
                       id="password"
-                      name="password"
                       type="password"
-                      value={mainfluxSettings.password}
-                      onChange={handleMainfluxChange}
+                      placeholder="Masukkan password baru"
+                      value={account.password}
+                      onChange={(e) => handleAccountChange("password", e.target.value)}
                     />
+                    <p className="text-sm text-muted-foreground">
+                      Isi password baru jika ingin melakukan perubahan kredensial.
+                    </p>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="deviceId">Device ID</Label>
-                    <Input
-                      id="deviceId"
-                      name="deviceId"
-                      value={mainfluxSettings.deviceId}
-                      onChange={handleMainfluxChange}
-                    />
+                </div>
+              </CardContent>
+
+              <CardFooter className="flex flex-col gap-3 sm:flex-row">
+                <Button onClick={handleUpdateProfile}>Update Profile</Button>
+                <Button variant="destructive" onClick={handleLogout}>
+                  Logout
+                </Button>
+              </CardFooter>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="system" className="w-full">
+            <Card className="w-full">
+              <CardHeader>
+                <CardTitle>System Info</CardTitle>
+                <CardDescription>
+                  Informasi status aplikasi dan koneksi sistem greenhouse.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-lg border p-4 space-y-2">
+                  <p className="text-sm text-muted-foreground">Backend Status</p>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-medium">API Server</span>
+                    {renderStatusBadge(systemInfo.backendStatus)}
                   </div>
-                </CardContent>
-                <CardFooter>
-                  <Button>Save Connection Settings</Button>
-                </CardFooter>
-              </Card>
-            </TabsContent>
+                </div>
 
-            <TabsContent value="thresholds">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Threshold Settings</CardTitle>
-                  <CardDescription>Set the optimal ranges for your chili plants</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="space-y-4">
-                    <div>
-                      <Label>Temperature (°C)</Label>
-                      <div className="flex items-center justify-between mt-2">
-                        <span>Min: {thresholds.temperature.min}°C</span>
-                        <span>Max: {thresholds.temperature.max}°C</span>
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      <div>
-                        <Label>Minimum Temperature</Label>
-                        <Slider
-                          defaultValue={[thresholds.temperature.min]}
-                          max={40}
-                          min={10}
-                          step={1}
-                          onValueChange={(value) => handleThresholdChange("temperature", "min", value)}
-                        />
-                      </div>
-                      <div>
-                        <Label>Maximum Temperature</Label>
-                        <Slider
-                          defaultValue={[thresholds.temperature.max]}
-                          max={40}
-                          min={10}
-                          step={1}
-                          onValueChange={(value) => handleThresholdChange("temperature", "max", value)}
-                        />
-                      </div>
-                    </div>
+                <div className="rounded-lg border p-4 space-y-2">
+                  <p className="text-sm text-muted-foreground">MQTT Status</p>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-medium">Broker Connection</span>
+                    {renderStatusBadge(systemInfo.mqttStatus)}
                   </div>
+                </div>
 
-                  <div className="space-y-4">
-                    <div>
-                      <Label>Humidity (%)</Label>
-                      <div className="flex items-center justify-between mt-2">
-                        <span>Min: {thresholds.humidity.min}%</span>
-                        <span>Max: {thresholds.humidity.max}%</span>
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      <div>
-                        <Label>Minimum Humidity</Label>
-                        <Slider
-                          defaultValue={[thresholds.humidity.min]}
-                          max={100}
-                          min={0}
-                          step={5}
-                          onValueChange={(value) => handleThresholdChange("humidity", "min", value)}
-                        />
-                      </div>
-                      <div>
-                        <Label>Maximum Humidity</Label>
-                        <Slider
-                          defaultValue={[thresholds.humidity.max]}
-                          max={100}
-                          min={0}
-                          step={5}
-                          onValueChange={(value) => handleThresholdChange("humidity", "max", value)}
-                        />
-                      </div>
-                    </div>
+                <div className="rounded-lg border p-4 space-y-2">
+                  <p className="text-sm text-muted-foreground">Application Version</p>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-medium">Current Version</span>
+                    <Badge variant="secondary">{systemInfo.appVersion}</Badge>
                   </div>
+                </div>
 
-                  <div className="space-y-4">
-                    <div>
-                      <Label>Soil Moisture (%)</Label>
-                      <div className="flex items-center justify-between mt-2">
-                        <span>Min: {thresholds.soil.min}%</span>
-                        <span>Max: {thresholds.soil.max}%</span>
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      <div>
-                        <Label>Minimum Soil Moisture</Label>
-                        <Slider
-                          defaultValue={[thresholds.soil.min]}
-                          max={100}
-                          min={0}
-                          step={5}
-                          onValueChange={(value) => handleThresholdChange("soil", "min", value)}
-                        />
-                      </div>
-                      <div>
-                        <Label>Maximum Soil Moisture</Label>
-                        <Slider
-                          defaultValue={[thresholds.soil.max]}
-                          max={100}
-                          min={0}
-                          step={5}
-                          onValueChange={(value) => handleThresholdChange("soil", "max", value)}
-                        />
-                      </div>
-                    </div>
+                <div className="rounded-lg border p-4 space-y-2">
+                  <p className="text-sm text-muted-foreground">Last Synchronization</p>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-medium">Last Sync</span>
+                    <span className="text-sm font-semibold">{systemInfo.lastSync}</span>
                   </div>
-
-                  <div className="space-y-4">
-                    <div>
-                      <Label>Light Intensity (lux)</Label>
-                      <div className="flex items-center justify-between mt-2">
-                        <span>Min: {thresholds.light.min} lux</span>
-                        <span>Max: {thresholds.light.max} lux</span>
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      <div>
-                        <Label>Minimum Light Intensity</Label>
-                        <Slider
-                          defaultValue={[thresholds.light.min]}
-                          max={2000}
-                          min={0}
-                          step={100}
-                          onValueChange={(value) => handleThresholdChange("light", "min", value)}
-                        />
-                      </div>
-                      <div>
-                        <Label>Maximum Light Intensity</Label>
-                        <Slider
-                          defaultValue={[thresholds.light.max]}
-                          max={2000}
-                          min={0}
-                          step={100}
-                          onValueChange={(value) => handleThresholdChange("light", "max", value)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <Button>Save Threshold Settings</Button>
-                </CardFooter>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="notifications">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Notification Settings</CardTitle>
-                  <CardDescription>Configure how you want to receive alerts and notifications</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label htmlFor="email-notifications">Email Notifications</Label>
-                      <p className="text-sm text-muted-foreground">Receive alerts via email</p>
-                    </div>
-                    <Switch
-                      id="email-notifications"
-                      checked={notifications.email}
-                      onCheckedChange={(checked) => handleNotificationChange("email", checked)}
-                    />
-                  </div>
-
-                  {notifications.email && (
-                    <div className="space-y-2">
-                      <Label htmlFor="email-address">Email Address</Label>
-                      <Input
-                        id="email-address"
-                        value={notifications.emailAddress}
-                        onChange={(e) => handleNotificationChange("emailAddress", e.target.value)}
-                      />
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label htmlFor="push-notifications">Push Notifications</Label>
-                      <p className="text-sm text-muted-foreground">Receive alerts on this device</p>
-                    </div>
-                    <Switch
-                      id="push-notifications"
-                      checked={notifications.push}
-                      onCheckedChange={(checked) => handleNotificationChange("push", checked)}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label htmlFor="sms-notifications">SMS Notifications</Label>
-                      <p className="text-sm text-muted-foreground">Receive alerts via SMS</p>
-                    </div>
-                    <Switch
-                      id="sms-notifications"
-                      checked={notifications.sms}
-                      onCheckedChange={(checked) => handleNotificationChange("sms", checked)}
-                    />
-                  </div>
-
-                  {notifications.sms && (
-                    <div className="space-y-2">
-                      <Label htmlFor="phone-number">Phone Number</Label>
-                      <Input
-                        id="phone-number"
-                        value={notifications.phoneNumber}
-                        onChange={(e) => handleNotificationChange("phoneNumber", e.target.value)}
-                      />
-                    </div>
-                  )}
-                </CardContent>
-                <CardFooter>
-                  <Button>Save Notification Settings</Button>
-                </CardFooter>
-              </Card>
-            </TabsContent>
-          </Tabs>
-        </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   )

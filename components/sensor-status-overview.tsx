@@ -31,40 +31,43 @@ export default function SensorStatusOverview({
   const getStatusColor = () => {
     switch (status) {
       case "normal":
-        return "bg-green-500 hover:bg-green-600"
+        return "bg-green-500 text-white hover:bg-green-600"
       case "warning":
-        return "bg-amber-500 hover:bg-amber-600"
+        return "bg-amber-500 text-white hover:bg-amber-600"
       case "critical":
-        return "bg-red-500 hover:bg-red-600"
+        return "bg-red-500 text-white hover:bg-red-600"
       default:
         return ""
     }
   }
 
   return (
-    <Card>
+    <Card className="w-full">
       <CardContent className="p-4">
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className={`rounded-full p-2 ${iconBgColor}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className={`shrink-0 rounded-full p-2 ${iconBgColor}`}>
                 <Icon className={`h-5 w-5 ${iconColor}`} />
               </div>
-              <div>
-                <p className="text-sm font-medium">{name}</p>
+
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{name}</p>
                 <p className="text-xs text-muted-foreground">
                   {mode === "auto" ? "Auto Mode" : "Manual Mode"}
                 </p>
               </div>
             </div>
+
             <Badge
               variant={isActive ? "default" : "secondary"}
-              className={cn(isActive && getStatusColor())}
+              className={cn("shrink-0", isActive && getStatusColor())}
             >
               {isActive ? status.toUpperCase() : "OFF"}
             </Badge>
           </div>
-          <div className="flex items-center justify-between pt-2 border-t">
+
+          <div className="flex items-center justify-between border-t pt-2">
             <span className="text-xs text-muted-foreground">Current Value</span>
             <span className="text-sm font-semibold">
               {currentValue} {unit}
