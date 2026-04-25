@@ -1,15 +1,12 @@
 const mqtt = require('mqtt');
 require('dotenv').config();
 
-const client = mqtt.connect(process.env.MQTT_BROKER);
+const mqttOptions = {
+  username: process.env.MQTT_USER,
+  password: process.env.MQTT_PASS,
+  rejectUnauthorized: false,
+};
 
-client.on('connect', () => {
-    console.log('✅ Terhubung ke EMQX Broker');
-    client.subscribe(process.env.TOPIC_SENSOR);
-});
-
-client.on('error', (err) => {
-    console.error('❌ MQTT Connection Error:', err);
-});
+const client = mqtt.connect(process.env.MQTT_URL, mqttOptions);
 
 module.exports = client;
