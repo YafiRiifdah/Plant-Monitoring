@@ -8,7 +8,7 @@ require('dotenv').config();
 
 const mqttClient = require('./src/config/mqtt');
 const { sendAlert, sendSystemLog } = require('./src/services/notificationService');
-const { handleMqttMessage } = require('./src/services/mqttMessageHandler');
+const { handleMqttMessage, flushLatestSensorValues } = require('./src/services/mqttMessageHandler');
 const setupDeviceRoutes = require('./src/routes/deviceRoutes');
 
 const requiredEnvs = [
@@ -40,6 +40,8 @@ const watchdogState = {
   lastSensorSeen: Date.now(),
   isDeviceOfflineAlertSent: false,
 };
+
+const HISTORY_SAVE_INTERVAL = 60000;
 
 mqttClient.on('connect', () => {
   console.log('✅ Backend terhubung ke EMQX');
@@ -128,6 +130,14 @@ setInterval(async () => {
     console.error('❌ Error pada watchdog checker:', err.message);
   }
 }, 30000);
+
+setInterval(async () => {
+  try {
+    await flushLatestSensorValues(supabase);
+  } catch (err) {
+    console.error('Error saat menyimpan latest sensor values:', err.message);
+  }
+}, HISTORY_SAVE_INTERVAL);
 
 
 // Route root untuk menampilkan pesan sukses deploy

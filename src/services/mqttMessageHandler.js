@@ -2,7 +2,7 @@ const { sendAlert } = require('./notificationService');
 const { triggerActuator } = require('./deviceService');
 
 const SENSOR_TOPICS = {
-  'greenhouse/suhu': { type: 'temperature', unit: '°C' },
+  'greenhouse/suhu': { type: 'temperature', unit: 'degC' },
   'greenhouse/kelembapan': { type: 'humidity', unit: '%' },
   'greenhouse/tanah': { type: 'soil', unit: '%' },
   'greenhouse/cahaya': { type: 'light', unit: 'lux' },
@@ -17,16 +17,8 @@ const DEVICE_STATUS_TOPICS = {
   'greenhouse/status/irrigation': 'irrigation',
 };
 
-const lastSaved = {
-  temperature: 0,
-  humidity: 0,
-  soil: 0,
-  light: 0,
-};
-
+const latestSensorValues = {};
 const lastAlertSent = {};
-
-const SAVE_INTERVAL = 60000;
 const ALERT_INTERVAL = 60000;
 
 function canSendAlert(key, interval = ALERT_INTERVAL) {
@@ -40,6 +32,39 @@ function canSendAlert(key, interval = ALERT_INTERVAL) {
   return false;
 }
 
+function rememberLatestSensorValue({ type, value, unit }) {
+  latestSensorValues[type] = {
+    type,
+    value,
+    unit,
+    dirty: true,
+    receivedAt: new Date().toISOString(),
+  };
+}
+
+async function flushLatestSensorValues(supabase) {
+  const rows = Object.values(latestSensorValues)
+    .filter((sensor) => sensor.dirty)
+    .map(({ type, value, unit }) => ({ type, value, unit }));
+
+  if (rows.length === 0) return;
+
+  const { error } = await supabase.from('sensor_logs').insert(rows);
+
+  if (error) {
+    console.error('[DB SAVE] Failed to save latest sensor logs:', error.message);
+    return;
+  }
+
+  for (const row of rows) {
+    if (latestSensorValues[row.type]) {
+      latestSensorValues[row.type].dirty = false;
+    }
+  }
+
+  console.log(`[DB SAVE] Latest sensor history saved: ${rows.map((row) => row.type).join(', ')}`);
+}
+
 async function handleMqttMessage({
   topic,
   payload,
@@ -48,13 +73,13 @@ async function handleMqttMessage({
   io,
   watchdogState,
 }) {
-  console.log(`📩 [MQTT RECEIVE] Topik: ${topic} | Pesan: ${payload}`);
+  console.log(`[MQTT RECEIVE] Topic: ${topic} | Payload: ${payload}`);
 
   if (SENSOR_TOPICS[topic]) {
     watchdogState.lastSensorSeen = Date.now();
 
     if (watchdogState.isDeviceOfflineAlertSent) {
-      console.log('✅ [WATCHDOG] Perangkat kembali ONLINE.');
+      console.log('[WATCHDOG] Device is back online.');
       watchdogState.isDeviceOfflineAlertSent = false;
 
       const { error } = await supabase.from('activity_logs').insert([
@@ -67,7 +92,7 @@ async function handleMqttMessage({
       ]);
 
       if (error) {
-        console.error('❌ Gagal simpan activity_logs (online):', error.message);
+        console.error('[ACTIVITY LOG] Failed to save online log:', error.message);
       }
 
       sendAlert(io, {
@@ -75,7 +100,7 @@ async function handleMqttMessage({
         type: 'system',
         value: 'ONLINE',
         level: 'success',
-        message: '✅ ESP8266 kembali online dan data sensor kembali diterima.',
+        message: 'ESP8266 kembali online dan data sensor kembali diterima.',
       });
     }
   }
@@ -90,9 +115,9 @@ async function handleMqttMessage({
       .eq('id', deviceId);
 
     if (error) {
-      console.error(`❌ Gagal update device_controls (${deviceId}):`, error.message);
+      console.error(`[DEVICE STATUS] Failed to update ${deviceId}:`, error.message);
     } else {
-      console.log(`✅ Status ${deviceId} diperbarui ke ${status}`);
+      console.log(`[DEVICE STATUS] ${deviceId} updated to ${status}`);
     }
 
     io.emit('device_status', {
@@ -113,20 +138,7 @@ async function handleMqttMessage({
   const { type, unit } = sensorInfo;
 
   io.emit('sensor_update', { type, value, unit });
-
-  const now = Date.now();
-  if (now - lastSaved[type] > SAVE_INTERVAL) {
-    const { error } = await supabase
-      .from('sensor_logs')
-      .insert([{ type, value, unit }]);
-
-    if (!error) {
-      lastSaved[type] = now;
-      console.log(`💾 [DB SAVE] Histori ${type} disimpan.`);
-    } else {
-      console.error(`❌ Gagal simpan sensor_logs (${type}):`, error.message);
-    }
-  }
+  rememberLatestSensorValue({ type, value, unit });
 
   const { data: config, error: configError } = await supabase
     .from('sensor_configs')
@@ -135,7 +147,7 @@ async function handleMqttMessage({
     .single();
 
   if (configError) {
-    console.error(`❌ Gagal ambil sensor_configs (${type}):`, configError.message);
+    console.error(`[SENSOR CONFIG] Failed to fetch ${type}:`, configError.message);
     return;
   }
 
@@ -245,4 +257,4 @@ async function handleMqttMessage({
   }
 }
 
-module.exports = { handleMqttMessage };
+module.exports = { handleMqttMessage, flushLatestSensorValues };
