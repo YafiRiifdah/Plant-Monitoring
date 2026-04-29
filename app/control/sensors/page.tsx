@@ -12,6 +12,7 @@ import {
   type SensorConfig,
   type SensorType,
 } from "@/lib/backend"
+import { useRealtimeSensors } from "@/hooks/use-realtime-sensors"
 
 interface SensorState {
   isActive: boolean
@@ -23,6 +24,7 @@ interface SensorState {
 }
 
 export default function SensorControlPage() {
+  const { sensors: realtimeSensors } = useRealtimeSensors()
   const [temperatureSensor, setTemperatureSensor] = useState<SensorState>({
     isActive: true,
     mode: "auto",
@@ -90,6 +92,21 @@ export default function SensorControlPage() {
     loadSensorState()
   }, [])
 
+  useEffect(() => {
+    if (realtimeSensors.temperature) {
+      applyRealtimeValue(realtimeSensors.temperature.value, setTemperatureSensor)
+    }
+    if (realtimeSensors.humidity) {
+      applyRealtimeValue(realtimeSensors.humidity.value, setHumiditySensor)
+    }
+    if (realtimeSensors.soil) {
+      applyRealtimeValue(realtimeSensors.soil.value, setSoilMoistureSensor)
+    }
+    if (realtimeSensors.light) {
+      applyRealtimeValue(realtimeSensors.light.value, setLightSensor)
+    }
+  }, [realtimeSensors])
+
   const applySensorConfig = (
     config: SensorConfig | undefined,
     setState: Dispatch<SetStateAction<SensorState>>,
@@ -115,6 +132,16 @@ export default function SensorControlPage() {
     setState((current) => ({
       ...current,
       currentValue: latest.value,
+    }))
+  }
+
+  const applyRealtimeValue = (
+    value: number,
+    setState: Dispatch<SetStateAction<SensorState>>,
+  ) => {
+    setState((current) => ({
+      ...current,
+      currentValue: value,
     }))
   }
 

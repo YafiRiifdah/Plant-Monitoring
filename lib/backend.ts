@@ -1,4 +1,4 @@
-const DEFAULT_BACKEND_URL = "http://localhost:5005"
+const DEFAULT_BACKEND_URL = "https://pa-greenhouse-be-production.up.railway.app"
 
 export const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL?.replace(/\/$/, "") || DEFAULT_BACKEND_URL

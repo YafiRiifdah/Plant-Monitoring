@@ -1,11 +1,11 @@
-import { ArrowUpRight, Droplets, Gauge, Sun, Thermometer } from "lucide-react"
+import { ArrowUpRight, Droplets, Sun, Thermometer } from "lucide-react"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import DashboardChart from "@/components/dashboard-chart"
+import DashboardSensorCards from "@/components/dashboard-sensor-cards"
 import RecommendationAlert from "@/components/recommendation-alert"
-import SensorCard from "@/components/sensor-card"
 import PlantStatusCard from "@/components/plant-status-card"
 
 export default function Home() {
@@ -19,33 +19,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <SensorCard
-            title="Temperature"
-            value="32°C"
-            change="+2°C"
-            status="warning"
-            icon={Thermometer}
-            color="text-red-500"
-          />
-          <SensorCard title="Humidity" value="45%" change="0%" status="normal" icon={Droplets} color="text-blue-500" />
-          <SensorCard
-            title="Soil Moisture"
-            value="28%"
-            change="-12%"
-            status="critical"
-            icon={Gauge}
-            color="text-amber-500"
-          />
-          <SensorCard
-            title="Light Intensity"
-            value="850 lux"
-            change="+50 lux"
-            status="normal"
-            icon={Sun}
-            color="text-yellow-500"
-          />
-        </div>
+        <DashboardSensorCards />
 
         <div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
           <Card className="lg:col-span-5">
