@@ -42,6 +42,15 @@ export interface SensorLog {
   created_at: string
 }
 
+export interface ActivityLog {
+  id?: string | number
+  title: string
+  description: string
+  type: string
+  icon_type?: string
+  created_at: string
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BACKEND_URL}/api${path}`, {
     ...init,
@@ -78,6 +87,10 @@ export function getInitialState() {
 
 export function getSensorLogs(type: SensorType) {
   return apiFetch<SensorLog[]>(`/sensor-logs/${type}`)
+}
+
+export function getActivityLogs(limit = 20) {
+  return apiFetch<ActivityLog[]>(`/activity-logs?limit=${limit}`)
 }
 
 export function updateDeviceControl(
