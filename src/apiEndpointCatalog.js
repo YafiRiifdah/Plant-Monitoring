@@ -96,6 +96,29 @@ const apiEndpoints = [
       },
     ],
   },
+  {
+    key: 'getActivityLogs',
+    feature: 'Activity Logs And Notification History',
+    method: 'GET',
+    path: '/activity-logs?limit=:limit',
+    fullPath: `${API_BASE_PATH}/activity-logs`,
+    frontendFunction: 'getActivityLogs',
+    description: 'Fetch latest activity logs for notification history and recent activity views.',
+    params: {
+      limit: 'Optional number of latest rows to return. Defaults to 20, max 100.',
+    },
+    body: null,
+    responseShape: [
+      {
+        id: 'number | string',
+        title: 'string',
+        description: 'string',
+        type: 'manual | automated | error | string',
+        icon_type: 'string',
+        created_at: 'string',
+      },
+    ],
+  },
 ];
 
 const realtimeEvents = [

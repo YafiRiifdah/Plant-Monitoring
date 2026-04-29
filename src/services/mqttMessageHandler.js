@@ -95,7 +95,7 @@ async function handleMqttMessage({
         console.error('[ACTIVITY LOG] Failed to save online log:', error.message);
       }
 
-      sendAlert(io, {
+      await sendAlert(io, {
         deviceId: 'system',
         type: 'system',
         value: 'ONLINE',
@@ -164,12 +164,12 @@ async function handleMqttMessage({
       });
 
       if (canSendAlert('soil_low')) {
-        sendAlert(io, {
+        await sendAlert(io, {
           deviceId: 'irrigation',
           type: 'soil',
           value,
           level: 'warning',
-        });
+        }, { supabase });
       }
     } else if (value > config.max_threshold) {
       await triggerActuator({
@@ -181,12 +181,12 @@ async function handleMqttMessage({
       });
 
       if (canSendAlert('soil_ok')) {
-        sendAlert(io, {
+        await sendAlert(io, {
           deviceId: 'irrigation',
           type: 'soil',
           value,
           level: 'success',
-        });
+        }, { supabase });
       }
     }
   }
@@ -202,12 +202,12 @@ async function handleMqttMessage({
       });
 
       if (canSendAlert('temperature_high')) {
-        sendAlert(io, {
+        await sendAlert(io, {
           deviceId: 'cooling',
           type: 'temperature',
           value,
           level: 'warning',
-        });
+        }, { supabase });
       }
     } else if (value < config.min_threshold) {
       await triggerActuator({
@@ -219,40 +219,40 @@ async function handleMqttMessage({
       });
 
       if (canSendAlert('temperature_ok')) {
-        sendAlert(io, {
+        await sendAlert(io, {
           deviceId: 'cooling',
           type: 'temperature',
           value,
           level: 'success',
-        });
+        }, { supabase });
       }
     }
   }
 
   if (type === 'humidity' && value > 85 && canSendAlert('humidity_high')) {
-    sendAlert(io, {
+    await sendAlert(io, {
       deviceId: 'system',
       type,
       value,
       level: 'warning',
-    });
+    }, { supabase });
   }
 
   if (type === 'light') {
     if (value < 200 && canSendAlert('light_low')) {
-      sendAlert(io, {
+      await sendAlert(io, {
         deviceId: 'system',
         type,
         value,
         level: 'warning',
-      });
+      }, { supabase });
     } else if (value >= 200 && canSendAlert('light_ok')) {
-      sendAlert(io, {
+      await sendAlert(io, {
         deviceId: 'system',
         type,
         value,
         level: 'info',
-      });
+      }, { supabase });
     }
   }
 }

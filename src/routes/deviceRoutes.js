@@ -114,6 +114,24 @@ const setupDeviceRoutes = (supabase, mqttClient) => {
         }
     });
 
+    // 5. Ambil activity logs terbaru untuk notification bell dan riwayat aktivitas
+    router.get('/activity-logs', async (req, res) => {
+        const limit = Math.min(Number(req.query.limit) || 20, 100);
+
+        const { data, error } = await supabase
+            .from('activity_logs')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(limit);
+
+        if (!error) {
+            res.json(data);
+        } else {
+            console.error('âŒ [ERROR] Gagal mengambil activity_logs:', error.message);
+            res.status(500).json({ error: error.message });
+        }
+    });
+
     return router;
 };
 
