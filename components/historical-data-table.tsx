@@ -11,103 +11,99 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { getSensorLogs, type SensorLog, type SensorType } from "@/lib/backend"
 
 interface HistoricalDataTableProps {
-  type: "temperature" | "humidity" | "soil" | "light"
+  type: SensorType
 }
 
-interface DataPoint {
-  time: string
-  value: number
-  status: "normal" | "warning" | "critical"
+const sensorMeta: Record<
+  SensorType,
+  {
+    unit: string
+    min: number
+    max: number
+  }
+> = {
+  temperature: { unit: "°C", min: 20, max: 35 },
+  humidity: { unit: "%", min: 40, max: 70 },
+  soil: { unit: "%", min: 30, max: 60 },
+  light: { unit: "lux", min: 400, max: 1000 },
+}
+
+function getStatus(type: SensorType, value: number): "normal" | "warning" | "critical" {
+  const meta = sensorMeta[type]
+
+  if (value < meta.min) return "critical"
+  if (value > meta.max) return "warning"
+  return "normal"
+}
+
+function getStatusColor(status: string) {
+  switch (status) {
+    case "normal":
+      return "text-green-500"
+    case "warning":
+      return "text-amber-500"
+    case "critical":
+      return "text-red-500"
+    default:
+      return ""
+  }
+}
+
+function formatDateTime(date: string) {
+  return new Date(date).toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
 }
 
 export default function HistoricalDataTable({ type }: HistoricalDataTableProps) {
-  const [data, setData] = useState<DataPoint[]>([])
+  const [data, setData] = useState<SensorLog[]>([])
   const [loading, setLoading] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [rowsPerPage, setRowsPerPage] = useState(10)
 
   useEffect(() => {
-    // This would be replaced with actual API calls to MainFlux
+    let ignore = false
+
     const fetchHistoricalData = async () => {
-      setLoading(true)
-
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 800))
-
-      // Generate 24 hours of data
-      const newData: DataPoint[] = []
-
-      for (let i = 0; i < 24; i++) {
-        let value: number
-        let status: "normal" | "warning" | "critical"
-
-        switch (type) {
-          case "temperature":
-            value = Math.floor(Math.random() * 15) + 20 // 20-35°C
-            status = value > 32 ? "critical" : value > 28 ? "warning" : "normal"
-            break
-          case "humidity":
-            value = Math.floor(Math.random() * 40) + 30 // 30-70%
-            status = value < 40 || value > 65 ? "warning" : "normal"
-            break
-          case "soil":
-            value = Math.floor(Math.random() * 40) + 20 // 20-60%
-            status = value < 30 ? "critical" : value < 40 ? "warning" : "normal"
-            break
-          case "light":
-            value = Math.floor(Math.random() * 800) + 200 // 200-1000 lux
-            status = value < 400 ? "warning" : "normal"
-            break
-        }
-
-        newData.push({
-          time: `${i.toString().padStart(2, "0")}:00`,
-          value,
-          status,
-        })
+      try {
+        setLoading(true)
+        const logs = await getSensorLogs(type)
+        if (!ignore) setData(logs)
+      } catch (error) {
+        console.error(`Error fetching ${type} historical data:`, error)
+        if (!ignore) setData([])
+      } finally {
+        if (!ignore) setLoading(false)
       }
-
-      setData(newData)
-      setLoading(false)
     }
 
     fetchHistoricalData()
-    setCurrentPage(1) // Reset to first page when type changes
+    setCurrentPage(1)
+
+    return () => {
+      ignore = true
+    }
   }, [type])
 
-  const getUnit = () => {
-    switch (type) {
-      case "temperature":
-        return "°C"
-      case "humidity":
-        return "%"
-      case "soil":
-        return "%"
-      case "light":
-        return "lux"
-    }
-  }
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "normal":
-        return "text-green-500"
-      case "warning":
-        return "text-amber-500"
-      case "critical":
-        return "text-red-500"
-      default:
-        return ""
-    }
-  }
+  const getUnit = () => sensorMeta[type].unit
 
   const exportData = () => {
     const unit = getUnit()
     const csvContent =
       `Time,${type.charAt(0).toUpperCase() + type.slice(1)} (${unit}),Status\n` +
-      data.map((row) => `${row.time},${row.value},${row.status}`).join("\n")
+      data
+        .map((row) => {
+          const status = getStatus(type, row.value)
+          return `${formatDateTime(row.created_at)},${row.value},${status}`
+        })
+        .join("\n")
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
     const url = URL.createObjectURL(blob)
@@ -117,10 +113,10 @@ export default function HistoricalDataTable({ type }: HistoricalDataTableProps) 
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   }
 
-  // Pagination calculations
-  const totalPages = Math.ceil(data.length / rowsPerPage)
+  const totalPages = Math.max(1, Math.ceil(data.length / rowsPerPage))
   const startIndex = (currentPage - 1) * rowsPerPage
   const endIndex = startIndex + rowsPerPage
   const currentData = data.slice(startIndex, endIndex)
@@ -132,13 +128,13 @@ export default function HistoricalDataTable({ type }: HistoricalDataTableProps) 
 
   const handleRowsPerPageChange = (value: string) => {
     setRowsPerPage(Number(value))
-    setCurrentPage(1) // Reset to first page when changing rows per page
+    setCurrentPage(1)
   }
 
   return (
     <div>
       <div className="flex justify-end mb-4">
-        <Button variant="outline" size="sm" onClick={exportData}>
+        <Button variant="outline" size="sm" onClick={exportData} disabled={data.length === 0}>
           <Download className="mr-2 h-4 w-4" />
           Export CSV
         </Button>
@@ -165,15 +161,19 @@ export default function HistoricalDataTable({ type }: HistoricalDataTableProps) 
               </TableHeader>
               <TableBody>
                 {currentData.length > 0 ? (
-                  currentData.map((row, index) => (
-                    <TableRow key={index}>
-                      <TableCell>{row.time}</TableCell>
-                      <TableCell>{row.value}</TableCell>
-                      <TableCell className={getStatusColor(row.status)}>
-                        {row.status.charAt(0).toUpperCase() + row.status.slice(1)}
-                      </TableCell>
-                    </TableRow>
-                  ))
+                  currentData.map((row, index) => {
+                    const status = getStatus(type, row.value)
+
+                    return (
+                      <TableRow key={row.id ?? `${row.created_at}-${index}`}>
+                        <TableCell>{formatDateTime(row.created_at)}</TableCell>
+                        <TableCell>{Number(row.value.toFixed(1))}</TableCell>
+                        <TableCell className={getStatusColor(status)}>
+                          {status.charAt(0).toUpperCase() + status.slice(1)}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
                 ) : (
                   <TableRow>
                     <TableCell colSpan={3} className="text-center text-muted-foreground">
@@ -185,7 +185,6 @@ export default function HistoricalDataTable({ type }: HistoricalDataTableProps) 
             </Table>
           </div>
 
-          {/* Pagination Controls */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span>Rows per page:</span>
