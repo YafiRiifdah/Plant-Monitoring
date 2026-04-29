@@ -14,14 +14,55 @@ import {
   Filler,
   type ChartData,
   type ChartOptions,
-  type ChartDataset, // Tambahkan import ini
+  type ChartDataset,
 } from "chart.js"
+import { getSensorLogs, type SensorType } from "@/lib/backend"
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
 
 interface DashboardChartProps {
-  type: "temperature" | "humidity" | "soil" | "light"
+  type: SensorType
   enhanced?: boolean
+}
+
+const chartMeta: Record<
+  SensorType,
+  {
+    label: string
+    borderColor: string
+    backgroundColor: string
+    optimalMin: number
+    optimalMax: number
+  }
+> = {
+  temperature: {
+    label: "Temperature (degC)",
+    borderColor: "rgb(239, 68, 68)",
+    backgroundColor: "rgba(239, 68, 68, 0.1)",
+    optimalMin: 20,
+    optimalMax: 30,
+  },
+  humidity: {
+    label: "Humidity (%)",
+    borderColor: "rgb(59, 130, 246)",
+    backgroundColor: "rgba(59, 130, 246, 0.1)",
+    optimalMin: 40,
+    optimalMax: 70,
+  },
+  soil: {
+    label: "Soil Moisture (%)",
+    borderColor: "rgb(245, 158, 11)",
+    backgroundColor: "rgba(245, 158, 11, 0.1)",
+    optimalMin: 40,
+    optimalMax: 70,
+  },
+  light: {
+    label: "Light Intensity (lux)",
+    borderColor: "rgb(234, 179, 8)",
+    backgroundColor: "rgba(234, 179, 8, 0.1)",
+    optimalMin: 500,
+    optimalMax: 1000,
+  },
 }
 
 export default function DashboardChart({ type, enhanced = false }: DashboardChartProps) {
@@ -30,107 +71,77 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
   })
 
   useEffect(() => {
+    let ignore = false
+
     const fetchData = async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      try {
+        const logs = await getSensorLogs(type)
+        if (ignore) return
 
-      const labels = Array.from({ length: 24 }, (_, i) => `${i}:00`)
-
-      let data: number[] = []
-      let borderColor = ""
-      let backgroundColor = ""
-      let label = ""
-      let optimalMin: number[] = []
-      let optimalMax: number[] = []
-
-      switch (type) {
-        case "temperature":
-          data = [24, 23, 22, 21, 20, 21, 23, 25, 27, 29, 31, 32, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22]
-          borderColor = "rgb(239, 68, 68)"
-          backgroundColor = "rgba(239, 68, 68, 0.1)"
-          label = "Temperature (°C)"
-          optimalMin = Array(24).fill(20)
-          optimalMax = Array(24).fill(30)
-          break
-        case "humidity":
-          data = [45, 46, 48, 50, 52, 55, 57, 56, 54, 52, 50, 48, 46, 44, 42, 40, 42, 44, 46, 48, 50, 48, 46, 45]
-          borderColor = "rgb(59, 130, 246)"
-          backgroundColor = "rgba(59, 130, 246, 0.1)"
-          label = "Humidity (%)"
-          optimalMin = Array(24).fill(40)
-          optimalMax = Array(24).fill(70)
-          break
-        case "soil":
-          data = [45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22]
-          borderColor = "rgb(245, 158, 11)"
-          backgroundColor = "rgba(245, 158, 11, 0.1)"
-          label = "Soil Moisture (%)"
-          optimalMin = Array(24).fill(40)
-          optimalMax = Array(24).fill(70)
-          break
-        case "light":
-          data = [200, 250, 300, 400, 500, 600, 700, 800, 900, 950, 1000, 950, 900, 850, 800, 750, 700, 650, 600, 500, 400, 300, 250, 200]
-          borderColor = "rgb(234, 179, 8)"
-          backgroundColor = "rgba(234, 179, 8, 0.1)"
-          label = "Light Intensity (lux)"
-          optimalMin = Array(24).fill(500)
-          optimalMax = Array(24).fill(1000)
-          break
-      }
-
-      // PERBAIKAN DI SINI: Tambahkan tipe ChartDataset<"line">[]
-      const datasets: ChartDataset<"line">[] = [
-        {
-          label,
-          data,
-          borderColor,
-          backgroundColor,
-          fill: true,
-          tension: 0.4,
-          borderWidth: 2,
-          pointRadius: enhanced ? 3 : 1,
-          pointHoverRadius: 5,
-        },
-      ]
-
-      if (enhanced) {
-        datasets.push(
-          {
-            label: "Optimal Min",
-            data: optimalMin,
-            borderColor: "rgba(75, 192, 192, 0.5)",
-            borderWidth: 1,
-            borderDash: [5, 5], // Sekarang tidak akan error
-            fill: false,
-            pointRadius: 0,
-            tension: 0,
-          },
-          {
-            label: "Optimal Max",
-            data: optimalMax,
-            borderColor: "rgba(75, 192, 192, 0.5)",
-            borderWidth: 1,
-            borderDash: [5, 5], // Sekarang tidak akan error
-            fill: "-1",
-            backgroundColor: "rgba(75, 192, 192, 0.1)",
-            pointRadius: 0,
-            tension: 0,
-          },
+        const meta = chartMeta[type]
+        const labels = logs.map((log) =>
+          new Date(log.created_at).toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
         )
-      }
+        const data = logs.map((log) => log.value)
 
-      setChartData({
-        labels,
-        datasets,
-      })
+        const datasets: ChartDataset<"line">[] = [
+          {
+            label: meta.label,
+            data,
+            borderColor: meta.borderColor,
+            backgroundColor: meta.backgroundColor,
+            fill: true,
+            tension: 0.4,
+            borderWidth: 2,
+            pointRadius: enhanced ? 3 : 1,
+            pointHoverRadius: 5,
+          },
+        ]
+
+        if (enhanced) {
+          datasets.push(
+            {
+              label: "Optimal Min",
+              data: Array(data.length).fill(meta.optimalMin),
+              borderColor: "rgba(75, 192, 192, 0.5)",
+              borderWidth: 1,
+              borderDash: [5, 5],
+              fill: false,
+              pointRadius: 0,
+              tension: 0,
+            },
+            {
+              label: "Optimal Max",
+              data: Array(data.length).fill(meta.optimalMax),
+              borderColor: "rgba(75, 192, 192, 0.5)",
+              borderWidth: 1,
+              borderDash: [5, 5],
+              fill: "-1",
+              backgroundColor: "rgba(75, 192, 192, 0.1)",
+              pointRadius: 0,
+              tension: 0,
+            },
+          )
+        }
+
+        setChartData({ labels, datasets })
+      } catch (error) {
+        console.error("Error fetching chart data:", error)
+        if (!ignore) setChartData({ datasets: [] })
+      }
     }
 
     fetchData()
 
-    const intervalId = setInterval(() => {
-      fetchData()
-    }, 60000)
+    const intervalId = setInterval(fetchData, 60000)
 
-    return () => clearInterval(intervalId)
+    return () => {
+      ignore = true
+      clearInterval(intervalId)
+    }
   }, [type, enhanced])
 
   const options: ChartOptions<"line"> = {

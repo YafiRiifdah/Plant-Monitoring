@@ -1,10 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react"
 import { Thermometer, Droplets, Gauge, Sun } from "lucide-react"
 import SensorStatusOverview from "@/components/sensor-status-overview"
 import SensorControlCard from "@/components/sensor-control-card"
 import { toast } from "sonner"
+import {
+  getInitialState,
+  getSensorLogs,
+  updateSensorThreshold,
+  type SensorConfig,
+  type SensorType,
+} from "@/lib/backend"
 
 interface SensorState {
   isActive: boolean
@@ -52,11 +59,88 @@ export default function SensorControlPage() {
     samplingRate: 30,
   })
 
-  const toggleSensor = (
+  useEffect(() => {
+    const loadSensorState = async () => {
+      try {
+        const [initialState, temperatureLogs, humidityLogs, soilLogs, lightLogs] = await Promise.all([
+          getInitialState(),
+          getSensorLogs("temperature"),
+          getSensorLogs("humidity"),
+          getSensorLogs("soil"),
+          getSensorLogs("light"),
+        ])
+
+        const configs = new Map(initialState.configs.map((config) => [config.id, config]))
+
+        applySensorConfig(configs.get("temperature"), setTemperatureSensor)
+        applySensorConfig(configs.get("humidity"), setHumiditySensor)
+        applySensorConfig(configs.get("soil"), setSoilMoistureSensor)
+        applySensorConfig(configs.get("light"), setLightSensor)
+
+        applyLatestValue(temperatureLogs, setTemperatureSensor)
+        applyLatestValue(humidityLogs, setHumiditySensor)
+        applyLatestValue(soilLogs, setSoilMoistureSensor)
+        applyLatestValue(lightLogs, setLightSensor)
+      } catch (error) {
+        console.error("Error loading sensor state:", error)
+        toast.error("Failed to load sensor state")
+      }
+    }
+
+    loadSensorState()
+  }, [])
+
+  const applySensorConfig = (
+    config: SensorConfig | undefined,
+    setState: Dispatch<SetStateAction<SensorState>>,
+  ) => {
+    if (!config) return
+
+    setState((current) => ({
+      ...current,
+      isActive: config.is_active,
+      mode: config.mode ?? current.mode,
+      minThreshold: config.min_threshold,
+      maxThreshold: config.max_threshold,
+    }))
+  }
+
+  const applyLatestValue = (
+    logs: { value: number }[],
+    setState: Dispatch<SetStateAction<SensorState>>,
+  ) => {
+    const latest = logs.at(-1)
+    if (!latest) return
+
+    setState((current) => ({
+      ...current,
+      currentValue: latest.value,
+    }))
+  }
+
+  const saveSensorConfig = async (id: SensorType, state: SensorState) => {
+    await updateSensorThreshold(id, {
+      min_threshold: state.minThreshold ?? 0,
+      max_threshold: state.maxThreshold ?? 0,
+      is_active: state.isActive,
+    })
+  }
+
+  const toggleSensor = async (
+    id: SensorType,
     currentState: SensorState,
     setState: (state: SensorState) => void
   ) => {
-    setState({ ...currentState, isActive: !currentState.isActive })
+    const nextState = { ...currentState, isActive: !currentState.isActive }
+    setState(nextState)
+
+    try {
+      await saveSensorConfig(id, nextState)
+    } catch (error) {
+      console.error(`Error updating ${id} sensor:`, error)
+      setState(currentState)
+      toast.error(error instanceof Error ? error.message : `Failed to update ${id} sensor`)
+    }
   }
 
   const toggleMode = (
@@ -69,16 +153,26 @@ export default function SensorControlPage() {
     })
   }
 
-  const updateThreshold = (
+  const updateThreshold = async (
+    id: SensorType,
     type: "min" | "max",
     value: number,
     currentState: SensorState,
     setState: (state: SensorState) => void
   ) => {
-    setState({
+    const nextState = {
       ...currentState,
       [type === "min" ? "minThreshold" : "maxThreshold"]: value,
-    })
+    }
+    setState(nextState)
+
+    try {
+      await saveSensorConfig(id, nextState)
+    } catch (error) {
+      console.error(`Error updating ${id} threshold:`, error)
+      setState(currentState)
+      toast.error(error instanceof Error ? error.message : `Failed to update ${id} threshold`)
+    }
   }
 
   const updateSamplingRate = (
@@ -197,10 +291,10 @@ export default function SensorControlPage() {
             iconColor="text-red-500"
             unit="°C"
             state={temperatureSensor}
-            onToggle={() => toggleSensor(temperatureSensor, setTemperatureSensor)}
+            onToggle={() => toggleSensor("temperature", temperatureSensor, setTemperatureSensor)}
             onModeChange={() => toggleMode(temperatureSensor, setTemperatureSensor)}
             onThresholdChange={(type, value) =>
-              updateThreshold(type, value, temperatureSensor, setTemperatureSensor)
+              updateThreshold("temperature", type, value, temperatureSensor, setTemperatureSensor)
             }
             onSamplingRateChange={(value) =>
               updateSamplingRate(value, temperatureSensor, setTemperatureSensor)
@@ -215,10 +309,10 @@ export default function SensorControlPage() {
             iconColor="text-blue-500"
             unit="%"
             state={humiditySensor}
-            onToggle={() => toggleSensor(humiditySensor, setHumiditySensor)}
+            onToggle={() => toggleSensor("humidity", humiditySensor, setHumiditySensor)}
             onModeChange={() => toggleMode(humiditySensor, setHumiditySensor)}
             onThresholdChange={(type, value) =>
-              updateThreshold(type, value, humiditySensor, setHumiditySensor)
+              updateThreshold("humidity", type, value, humiditySensor, setHumiditySensor)
             }
             onSamplingRateChange={(value) =>
               updateSamplingRate(value, humiditySensor, setHumiditySensor)
@@ -233,10 +327,10 @@ export default function SensorControlPage() {
             iconColor="text-amber-500"
             unit="%"
             state={soilMoistureSensor}
-            onToggle={() => toggleSensor(soilMoistureSensor, setSoilMoistureSensor)}
+            onToggle={() => toggleSensor("soil", soilMoistureSensor, setSoilMoistureSensor)}
             onModeChange={() => toggleMode(soilMoistureSensor, setSoilMoistureSensor)}
             onThresholdChange={(type, value) =>
-              updateThreshold(type, value, soilMoistureSensor, setSoilMoistureSensor)
+              updateThreshold("soil", type, value, soilMoistureSensor, setSoilMoistureSensor)
             }
             onSamplingRateChange={(value) =>
               updateSamplingRate(value, soilMoistureSensor, setSoilMoistureSensor)
@@ -251,10 +345,10 @@ export default function SensorControlPage() {
             iconColor="text-yellow-500"
             unit="lux"
             state={lightSensor}
-            onToggle={() => toggleSensor(lightSensor, setLightSensor)}
+            onToggle={() => toggleSensor("light", lightSensor, setLightSensor)}
             onModeChange={() => toggleMode(lightSensor, setLightSensor)}
             onThresholdChange={(type, value) =>
-              updateThreshold(type, value, lightSensor, setLightSensor)
+              updateThreshold("light", type, value, lightSensor, setLightSensor)
             }
             onSamplingRateChange={(value) =>
               updateSamplingRate(value, lightSensor, setLightSensor)

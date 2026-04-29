@@ -1,12 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Droplets, Fan, Sun, Zap } from "lucide-react"
 import DeviceStatusOverview from "@/components/device-status-overview"
 import DeviceControlCard from "@/components/device-control-card"
 import AutomationRules from "@/components/automation-rules"
 import SystemStatistics from "@/components/system-statistics"
+import { getInitialState, updateDeviceControl, type DeviceControl } from "@/lib/backend"
+import { toast } from "sonner"
 
 interface ControlState {
   isOn: boolean
@@ -73,21 +75,73 @@ export default function ControlPage() {
     },
   ])
 
-  const toggleDevice = (
-    currentState: ControlState,
-    setState: (state: ControlState) => void
+  useEffect(() => {
+    const loadInitialState = async () => {
+      try {
+        const data = await getInitialState()
+        const devices = new Map(data.devices.map((device) => [device.id, device]))
+
+        applyDeviceState(devices.get("irrigation"), setWaterPump)
+        applyDeviceState(devices.get("cooling"), setCoolingFan)
+        applyDeviceState(devices.get("shading"), setShadingSystem)
+        applyDeviceState(devices.get("lighting"), setLightingSystem)
+      } catch (error) {
+        console.error("Error loading device state:", error)
+        toast.error("Failed to load device state")
+      }
+    }
+
+    loadInitialState()
+  }, [])
+
+  const applyDeviceState = (
+    device: DeviceControl | undefined,
+    setState: Dispatch<SetStateAction<ControlState>>,
   ) => {
-    setState({ ...currentState, isOn: !currentState.isOn })
+    if (!device) return
+
+    setState((current) => ({
+      ...current,
+      isOn: device.is_on,
+      mode: device.mode,
+    }))
   }
 
-  const toggleMode = (
+  const toggleDevice = async (
+    id: string,
     currentState: ControlState,
     setState: (state: ControlState) => void
   ) => {
-    setState({
+    const nextState = { ...currentState, isOn: !currentState.isOn }
+    setState(nextState)
+
+    try {
+      await updateDeviceControl(id, { is_on: nextState.isOn })
+    } catch (error) {
+      console.error(`Error updating ${id}:`, error)
+      setState(currentState)
+      toast.error(error instanceof Error ? error.message : `Failed to update ${id}`)
+    }
+  }
+
+  const toggleMode = async (
+    id: string,
+    currentState: ControlState,
+    setState: (state: ControlState) => void
+  ) => {
+    const nextState: ControlState = {
       ...currentState,
       mode: currentState.mode === "auto" ? "manual" : "auto",
-    })
+    }
+    setState(nextState)
+
+    try {
+      await updateDeviceControl(id, { mode: nextState.mode })
+    } catch (error) {
+      console.error(`Error updating ${id} mode:`, error)
+      setState(currentState)
+      toast.error(error instanceof Error ? error.message : `Failed to update ${id} mode`)
+    }
   }
 
   const updateValue = (
@@ -169,8 +223,8 @@ export default function ControlPage() {
                 icon={Droplets}
                 iconColor="text-blue-500"
                 state={waterPump}
-                onToggle={() => toggleDevice(waterPump, setWaterPump)}
-                onModeChange={() => toggleMode(waterPump, setWaterPump)}
+                onToggle={() => toggleDevice("irrigation", waterPump, setWaterPump)}
+                onModeChange={() => toggleMode("irrigation", waterPump, setWaterPump)}
                 onValueChange={(value) => updateValue(value, waterPump, setWaterPump)}
                 valueLabel="Flow Rate"
                 statusInfo={{
@@ -185,8 +239,8 @@ export default function ControlPage() {
                 icon={Fan}
                 iconColor="text-purple-500"
                 state={coolingFan}
-                onToggle={() => toggleDevice(coolingFan, setCoolingFan)}
-                onModeChange={() => toggleMode(coolingFan, setCoolingFan)}
+                onToggle={() => toggleDevice("cooling", coolingFan, setCoolingFan)}
+                onModeChange={() => toggleMode("cooling", coolingFan, setCoolingFan)}
                 onValueChange={(value) => updateValue(value, coolingFan, setCoolingFan)}
                 valueLabel="Fan Speed"
                 statusInfo={{
@@ -201,8 +255,8 @@ export default function ControlPage() {
                 icon={Sun}
                 iconColor="text-amber-500"
                 state={shadingSystem}
-                onToggle={() => toggleDevice(shadingSystem, setShadingSystem)}
-                onModeChange={() => toggleMode(shadingSystem, setShadingSystem)}
+                onToggle={() => toggleDevice("shading", shadingSystem, setShadingSystem)}
+                onModeChange={() => toggleMode("shading", shadingSystem, setShadingSystem)}
                 onValueChange={(value) => updateValue(value, shadingSystem, setShadingSystem)}
                 valueLabel="Shade Coverage"
                 statusInfo={{
@@ -217,8 +271,8 @@ export default function ControlPage() {
                 icon={Zap}
                 iconColor="text-yellow-500"
                 state={lightingSystem}
-                onToggle={() => toggleDevice(lightingSystem, setLightingSystem)}
-                onModeChange={() => toggleMode(lightingSystem, setLightingSystem)}
+                onToggle={() => toggleDevice("lighting", lightingSystem, setLightingSystem)}
+                onModeChange={() => toggleMode("lighting", lightingSystem, setLightingSystem)}
                 onValueChange={(value) => updateValue(value, lightingSystem, setLightingSystem)}
                 valueLabel="Brightness"
                 statusInfo={{

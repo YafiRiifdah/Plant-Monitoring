@@ -2,9 +2,9 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   BarChart3,
   Calendar,
@@ -41,7 +41,7 @@ interface SidebarItemProps {
 
 function SidebarItem({ href, icon: Icon, title, isActive }: SidebarItemProps) {
   return (
-    <Link href={href} className="w-full">
+    <Link href={href} prefetch className="w-full">
       <Button
         variant={isActive ? "secondary" : "ghost"}
         size="lg"
@@ -66,7 +66,7 @@ interface SidebarSubItemProps {
 
 function SidebarSubItem({ href, icon: Icon, title, isActive }: SidebarSubItemProps) {
   return (
-    <Link href={href} className="w-full">
+    <Link href={href} prefetch className="w-full">
       <Button
         variant="ghost"
         size="sm"
@@ -82,71 +82,90 @@ function SidebarSubItem({ href, icon: Icon, title, isActive }: SidebarSubItemPro
   )
 }
 
+const routes = [
+  {
+    href: "/",
+    icon: Home,
+    title: "Dashboard",
+  },
+  {
+    href: "/temperature",
+    icon: Thermometer,
+    title: "Temperature",
+  },
+  {
+    href: "/humidity",
+    icon: Droplets,
+    title: "Humidity",
+  },
+  {
+    href: "/soil",
+    icon: Leaf,
+    title: "Soil Moisture",
+  },
+  {
+    href: "/light",
+    icon: Sun,
+    title: "Light Intensity",
+  },
+  {
+    href: "/analytics",
+    icon: BarChart3,
+    title: "Analytics",
+  },
+  {
+    href: "/history",
+    icon: History,
+    title: "History",
+  },
+  {
+    href: "/calendar",
+    icon: Calendar,
+    title: "Calendar",
+  },
+  {
+    href: "/settings",
+    icon: Settings,
+    title: "Settings",
+  },
+]
+
+const controlSubRoutes = [
+  {
+    href: "/control",
+    icon: Zap,
+    title: "Device Control",
+  },
+  {
+    href: "/control/sensors",
+    icon: Gauge,
+    title: "Sensor Control",
+  },
+]
+
+const prefetchRoutes = [...routes, ...controlSubRoutes].map((route) => route.href)
+
 export default function AppSidebar() {
   const [open, setOpen] = useState(false)
   const [controlOpen, setControlOpen] = useState(true)
   const pathname = usePathname()
+  const router = useRouter()
 
-  const routes = [
-    {
-      href: "/",
-      icon: Home,
-      title: "Dashboard",
-    },
-    {
-      href: "/temperature",
-      icon: Thermometer,
-      title: "Temperature",
-    },
-    {
-      href: "/humidity",
-      icon: Droplets,
-      title: "Humidity",
-    },
-    {
-      href: "/soil",
-      icon: Leaf,
-      title: "Soil Moisture",
-    },
-    {
-      href: "/light",
-      icon: Sun,
-      title: "Light Intensity",
-    },
-    {
-      href: "/analytics",
-      icon: BarChart3,
-      title: "Analytics",
-    },
-    {
-      href: "/history",
-      icon: History,
-      title: "History",
-    },
-    {
-      href: "/calendar",
-      icon: Calendar,
-      title: "Calendar",
-    },
-    {
-      href: "/settings",
-      icon: Settings,
-      title: "Settings",
-    },
-  ]
+  useEffect(() => {
+    const warmRoutes = () => {
+      for (const href of prefetchRoutes) {
+        if (href !== pathname) router.prefetch(href)
+      }
+    }
 
-  const controlSubRoutes = [
-    {
-      href: "/control",
-      icon: Zap,
-      title: "Device Control",
-    },
-    {
-      href: "/control/sensors",
-      icon: Gauge,
-      title: "Sensor Control",
-    },
-  ]
+    if (typeof window.requestIdleCallback === "function") {
+      const idleId = window.requestIdleCallback(warmRoutes, { timeout: 2000 })
+      return () => window.cancelIdleCallback(idleId)
+    }
+
+    const timeoutId = setTimeout(warmRoutes, 800)
+    return () => clearTimeout(timeoutId)
+  }, [pathname, router])
 
   const isControlActive = pathname.startsWith("/control")
 
