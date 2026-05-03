@@ -132,6 +132,85 @@ const setupDeviceRoutes = (supabase, mqttClient) => {
         }
     });
 
+    // 6. Calendar schedules
+    router.get('/calendar-events', async (req, res) => {
+        const { data, error } = await supabase
+            .from('calendar_events')
+            .select('*')
+            .order('scheduled_at', { ascending: true });
+
+        if (!error) {
+            res.json(data);
+        } else {
+            console.error('[ERROR] Gagal mengambil calendar_events:', error.message);
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    router.post('/calendar-events', async (req, res) => {
+        const { title, type, description, scheduled_at } = req.body;
+
+        if (!title || !type || !scheduled_at) {
+            return res.status(400).json({
+                error: 'title, type, dan scheduled_at wajib diisi',
+            });
+        }
+
+        const { data, error } = await supabase
+            .from('calendar_events')
+            .insert([{ title, type, description, scheduled_at }])
+            .select('*')
+            .single();
+
+        if (!error) {
+            res.status(201).json(data);
+        } else {
+            console.error('[ERROR] Gagal membuat calendar_event:', error.message);
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    router.patch('/calendar-events/:id', async (req, res) => {
+        const { id } = req.params;
+        const { title, type, description, scheduled_at } = req.body;
+
+        const updateData = {};
+        if (title !== undefined) updateData.title = title;
+        if (type !== undefined) updateData.type = type;
+        if (description !== undefined) updateData.description = description;
+        if (scheduled_at !== undefined) updateData.scheduled_at = scheduled_at;
+
+        const { data, error } = await supabase
+            .from('calendar_events')
+            .update(updateData)
+            .eq('id', id)
+            .select('*')
+            .single();
+
+        if (!error) {
+            res.json(data);
+        } else {
+            console.error('[ERROR] Gagal update calendar_event:', error.message);
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    router.delete('/calendar-events/:id', async (req, res) => {
+        const { id } = req.params;
+
+        const { error } = await supabase
+            .from('calendar_events')
+            .delete()
+            .eq('id', id);
+
+        if (!error) {
+            res.json({ success: true });
+        } else {
+            console.error('[ERROR] Gagal hapus calendar_event:', error.message);
+            res.status(500).json({ error: error.message });
+        }
+    });
+
     return router;
 };
 
