@@ -65,7 +65,7 @@ export default function NotificationBell() {
         setNotifications(logs.map(mapActivityLogToNotification))
       })
       .catch((error) => {
-        console.error("Error fetching activity logs:", error)
+        console.warn("Unable to fetch activity logs:", error)
       })
   }, [])
 

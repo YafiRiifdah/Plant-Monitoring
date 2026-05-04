@@ -129,7 +129,7 @@ export default function DashboardChart({ type, enhanced = false }: DashboardChar
 
         setChartData({ labels, datasets })
       } catch (error) {
-        console.error("Error fetching chart data:", error)
+        console.warn("Unable to fetch chart data:", error)
         if (!ignore) setChartData({ datasets: [] })
       }
     }

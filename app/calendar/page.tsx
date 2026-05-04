@@ -1,315 +1,458 @@
 "use client"
 
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { CalendarEvents } from "@/components/ui/calendar-events"
+import { type FormEvent, useEffect, useMemo, useState } from "react"
+import { CalendarDays, Droplets, Leaf, Plus, Settings, Siren, Sprout, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { CalendarEvents } from "@/components/ui/calendar-events"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  createCalendarEvent,
+  deleteCalendarEvent,
+  getCalendarEvents,
+  type CalendarEvent,
+  type CalendarEventInput,
+  type CalendarEventType,
+} from "@/lib/backend"
 import { cn } from "@/lib/utils"
 
-// Mock data for calendar events
-const events = [
-  { date: new Date(2025, 0, 22), type: "watering", title: "Watering Schedule" },
-  { date: new Date(2025, 0, 25), type: "fertilizing", title: "Fertilizing Schedule" },
-  { date: new Date(2025, 0, 28), type: "alert", title: "High Temperature Alert" },
-  { date: new Date(2025, 1, 2), type: "maintenance", title: "Greenhouse Maintenance" },
-  { date: new Date(2025, 1, 5), type: "watering", title: "Watering Schedule" },
-  { date: new Date(2025, 1, 8), type: "alert", title: "Low Soil Moisture Alert" },
-  { date: new Date(2025, 1, 12), type: "fertilizing", title: "Fertilizing Schedule" },
-  { date: new Date(2025, 1, 15), type: "harvest", title: "Estimated Harvest Date" },
-  { date: new Date(2025, 1, 18), type: "watering", title: "Watering Schedule" },
+const eventTypes: { value: CalendarEventType; label: string }[] = [
+  { value: "watering", label: "Watering" },
+  { value: "fertilizing", label: "Fertilizing" },
+  { value: "maintenance", label: "Maintenance" },
+  { value: "harvest", label: "Harvest" },
+  { value: "alert", label: "Alert" },
+  { value: "other", label: "Other" },
 ]
+
+const typeStyles: Record<CalendarEventType, { badge: string; bg: string; icon: typeof Droplets }> = {
+  watering: { badge: "border-blue-500 text-blue-500", bg: "bg-blue-100 dark:bg-blue-900", icon: Droplets },
+  fertilizing: { badge: "border-green-500 text-green-500", bg: "bg-green-100 dark:bg-green-900", icon: Leaf },
+  maintenance: { badge: "border-purple-500 text-purple-500", bg: "bg-purple-100 dark:bg-purple-900", icon: Settings },
+  harvest: { badge: "border-amber-500 text-amber-500", bg: "bg-amber-100 dark:bg-amber-900", icon: Sprout },
+  alert: { badge: "border-red-500 text-red-500", bg: "bg-red-100 dark:bg-red-900", icon: Siren },
+  other: { badge: "border-slate-500 text-slate-500", bg: "bg-slate-100 dark:bg-slate-800", icon: CalendarDays },
+}
+
+const defaultForm = {
+  title: "",
+  type: "watering" as CalendarEventType,
+  date: new Date().toISOString().slice(0, 10),
+  time: "07:00",
+  description: "",
+}
+
+const eventsPerPage = 5
+type EventFilter = "all" | "watering" | "fertilizing" | "maintenance" | "alert"
+
+function getEventDate(event: CalendarEvent) {
+  return new Date(event.scheduled_at)
+}
+
+function formatDate(event: CalendarEvent) {
+  return getEventDate(event).toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })
+}
+
+function formatTime(event: CalendarEvent) {
+  return getEventDate(event).toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
+function isSameDate(left: Date, right: Date) {
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  )
+}
+
+function EventItem({
+  event,
+  onDelete,
+}: {
+  event: CalendarEvent
+  onDelete?: (id: string | number) => void
+}) {
+  const style = typeStyles[event.type] ?? typeStyles.other
+  const Icon = style.icon
+
+  return (
+    <div className="flex flex-wrap items-start gap-3 rounded-lg border p-3">
+      <div className={cn("shrink-0 rounded-full p-2", style.bg)}>
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="grid min-w-[140px] flex-1 gap-1">
+        <h3 className="text-sm font-medium">{event.title}</h3>
+        {event.description && <p className="text-xs text-muted-foreground">{event.description}</p>}
+        <p className="text-xs text-muted-foreground">
+          {formatDate(event)} - {formatTime(event)}
+        </p>
+      </div>
+      <Badge variant="outline" className={cn("ml-auto text-xs", style.badge)}>
+        {eventTypes.find((type) => type.value === event.type)?.label ?? event.type}
+      </Badge>
+      {onDelete && (
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onDelete(event.id)}>
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      )}
+    </div>
+  )
+}
 
 export default function CalendarPage() {
   const [date, setDate] = useState<Date | undefined>(new Date())
-  const [selectedEvents, setSelectedEvents] = useState<any[]>([])
+  const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [activeFilter, setActiveFilter] = useState<EventFilter>("all")
+  const [currentPage, setCurrentPage] = useState(1)
+  const [showAddForm, setShowAddForm] = useState(false)
+  const [focusedDate, setFocusedDate] = useState<Date | undefined>()
+  const [form, setForm] = useState(defaultForm)
 
-  // Filter events for the selected date
+  useEffect(() => {
+    const loadEvents = async () => {
+      try {
+        setLoading(true)
+        const data = await getCalendarEvents()
+        setEvents(data)
+      } catch (error) {
+        console.warn("Unable to load calendar events:", error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadEvents()
+  }, [])
+
+  const eventDates = useMemo(() => events.map((event) => getEventDate(event)), [events])
+
+  const upcomingEvents = useMemo(() => {
+    const now = new Date()
+    const next30Days = new Date(now)
+    next30Days.setDate(now.getDate() + 30)
+
+    return events
+      .filter((event) => {
+        const eventDate = getEventDate(event)
+        return eventDate >= now && eventDate <= next30Days
+      })
+      .sort((left, right) => getEventDate(left).getTime() - getEventDate(right).getTime())
+  }, [events])
+
+  const filteredEvents = useMemo(() => {
+    const dateFilteredEvents = focusedDate
+      ? events
+          .filter((event) => isSameDate(getEventDate(event), focusedDate))
+          .sort((left, right) => getEventDate(left).getTime() - getEventDate(right).getTime())
+      : upcomingEvents
+
+    if (activeFilter === "all") return dateFilteredEvents
+    return dateFilteredEvents.filter((event) => event.type === activeFilter)
+  }, [activeFilter, events, focusedDate, upcomingEvents])
+
+  const totalPages = Math.max(1, Math.ceil(filteredEvents.length / eventsPerPage))
+  const paginatedEvents = filteredEvents.slice(
+    (currentPage - 1) * eventsPerPage,
+    currentPage * eventsPerPage,
+  )
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [activeFilter])
+
+  useEffect(() => {
+    setCurrentPage((page) => Math.min(page, totalPages))
+  }, [totalPages])
+
   const handleDateSelect = (selectedDate: Date | undefined) => {
     setDate(selectedDate)
-    if (selectedDate) {
-      const filteredEvents = events.filter(
-        (event) =>
-          event.date.getDate() === selectedDate.getDate() &&
-          event.date.getMonth() === selectedDate.getMonth() &&
-          event.date.getFullYear() === selectedDate.getFullYear(),
-      )
-      setSelectedEvents(filteredEvents)
-    } else {
-      setSelectedEvents([])
+    setFocusedDate(selectedDate)
+    if (!selectedDate) return
+
+    setForm((current) => ({
+      ...current,
+      date: selectedDate.toISOString().slice(0, 10),
+    }))
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSubmitting(true)
+
+    try {
+      const payload: CalendarEventInput = {
+        title: form.title,
+        type: form.type,
+        description: form.description,
+        scheduled_at: new Date(`${form.date}T${form.time}:00`).toISOString(),
+      }
+      const created = await createCalendarEvent(payload)
+      setEvents((current) => [...current, created])
+      setDate(getEventDate(created))
+      setForm(defaultForm)
+      setShowAddForm(false)
+    } catch (error) {
+      console.warn("Unable to create calendar event:", error)
+    } finally {
+      setSubmitting(false)
     }
   }
 
-  // Get all event dates for calendar markers
-  const eventDates = events.map(event => event.date)
+  const handleDelete = async (id: string | number) => {
+    try {
+      await deleteCalendarEvent(id)
+      setEvents((current) => current.filter((event) => event.id !== id))
+    } catch (error) {
+      console.warn("Unable to delete calendar event:", error)
+    }
+  }
+
+  const renderEventList = (list: CalendarEvent[]) => {
+    if (loading) {
+      return (
+        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          Loading events...
+        </div>
+      )
+    }
+
+    if (list.length === 0) {
+      return (
+        <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          No events scheduled
+        </div>
+      )
+    }
+
+    return (
+      <div className="space-y-3">
+        {list.map((event) => (
+          <EventItem key={event.id} event={event} onDelete={handleDelete} />
+        ))}
+      </div>
+    )
+  }
 
   return (
-    <div className="flex flex-col w-full">
+    <div className="flex w-full flex-col">
       <div className="flex flex-col gap-4 p-4 md:p-6">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Calendar</h1>
-          <p className="text-sm md:text-base text-muted-foreground">Schedule and track important events for your greenhouse.</p>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Calendar</h1>
+          <p className="text-sm text-muted-foreground md:text-base">
+            Schedule and track important events for your greenhouse.
+          </p>
         </div>
 
-        <div className="grid gap-4 grid-cols-1 lg:grid-cols-12">
-          <div className="lg:col-span-5 xl:col-span-4">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
+          <div>
             <Card>
               <CardHeader className="space-y-1 pb-4">
                 <CardTitle className="text-lg md:text-xl">Calendar</CardTitle>
-                <CardDescription className="text-xs md:text-sm">Select a date to view scheduled events</CardDescription>
+                <CardDescription className="text-xs md:text-sm">Select a date for a schedule</CardDescription>
               </CardHeader>
-              <CardContent className="p-0 pb-4">
+              <CardContent className="px-4 pb-5">
                 <div className="flex justify-center">
                   <CalendarEvents
                     selected={date}
                     onSelect={handleDateSelect}
                     eventDates={eventDates}
-                    className="w-full max-w-[340px] sm:max-w-[360px] rounded-md border shadow-sm dark:bg-card dark:border-border"
+                    className="w-full min-w-[300px] max-w-[380px] rounded-md border shadow-sm dark:border-border dark:bg-card"
                   />
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          <div className="lg:col-span-7 xl:col-span-8">
+          <div>
             <Card className="h-full">
               <CardHeader className="space-y-1 pb-4">
-                <CardTitle className="text-lg md:text-xl">
-                  {date
-                    ? date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
-                    : "Events"}
-                </CardTitle>
-                <CardDescription className="text-xs md:text-sm">
-                  {selectedEvents.length > 0
-                    ? `${selectedEvents.length} event${selectedEvents.length > 1 ? "s" : ""} scheduled`
-                    : "No events scheduled for this date"}
-                </CardDescription>
+                <div className="space-y-1">
+                  <CardTitle className="text-lg md:text-xl">
+                    {focusedDate ? "Events by Date" : "Upcoming Events"}
+                  </CardTitle>
+                  <CardDescription className="text-xs md:text-sm">
+                    {focusedDate
+                      ? focusedDate.toLocaleDateString("id-ID", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })
+                      : "View and create greenhouse schedules for the next 30 days"}
+                  </CardDescription>
+                </div>
               </CardHeader>
               <CardContent className="pt-0">
-                {selectedEvents.length > 0 ? (
-                  <div className="space-y-3">
-                    {selectedEvents.map((event, index) => (
-                      <div key={index} className="flex flex-wrap items-start gap-2 rounded-lg border p-3">
-                        <div
-                          className={cn(
-                            "rounded-full p-2 shrink-0",
-                            event.type === "watering" && "bg-blue-100 dark:bg-blue-900",
-                            event.type === "fertilizing" && "bg-green-100 dark:bg-green-900",
-                            event.type === "alert" && "bg-red-100 dark:bg-red-900",
-                            event.type === "maintenance" && "bg-purple-100 dark:bg-purple-900",
-                            event.type === "harvest" && "bg-amber-100 dark:bg-amber-900",
-                          )}
-                        >
-                          <div
-                            className={cn(
-                              "h-4 w-4",
-                              event.type === "watering" && "text-blue-500",
-                              event.type === "fertilizing" && "text-green-500",
-                              event.type === "alert" && "text-red-500",
-                              event.type === "maintenance" && "text-purple-500",
-                              event.type === "harvest" && "text-amber-500",
-                            )}
-                          />
-                        </div>
-                        <div className="grid gap-1 flex-1 min-w-[120px]">
-                          <h3 className="font-medium text-sm">{event.title}</h3>
-                          <p className="text-xs text-muted-foreground">
-                            {event.date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                          </p>
-                        </div>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "ml-auto text-xs",
-                            event.type === "watering" && "border-blue-500 text-blue-500",
-                            event.type === "fertilizing" && "border-green-500 text-green-500",
-                            event.type === "alert" && "border-red-500 text-red-500",
-                            event.type === "maintenance" && "border-purple-500 text-purple-500",
-                            event.type === "harvest" && "border-amber-500 text-amber-500",
-                          )}
-                        >
-                          {event.type.charAt(0).toUpperCase() + event.type.slice(1)}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex h-[150px] md:h-[200px] items-center justify-center rounded-lg border border-dashed">
-                    <div className="text-center">
-                      <p className="text-sm text-muted-foreground">No events for this date</p>
+                {showAddForm && (
+                  <form className="mb-4 grid gap-4 rounded-lg border p-4 md:grid-cols-2" onSubmit={handleSubmit}>
+                    <div className="space-y-2">
+                      <Label htmlFor="event-title">Title</Label>
+                      <Input
+                        id="event-title"
+                        value={form.title}
+                        onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
+                        placeholder="Watering Schedule"
+                        required
+                      />
                     </div>
-                  </div>
+                    <div className="space-y-2">
+                      <Label>Type</Label>
+                      <Select
+                        value={form.type}
+                        onValueChange={(value) => setForm((current) => ({ ...current, type: value as CalendarEventType }))}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {eventTypes.map((type) => (
+                            <SelectItem key={type.value} value={type.value}>
+                              {type.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="event-date">Date</Label>
+                      <Input
+                        id="event-date"
+                        type="date"
+                        value={form.date}
+                        onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="event-time">Time</Label>
+                      <Input
+                        id="event-time"
+                        type="time"
+                        value={form.time}
+                        onChange={(event) => setForm((current) => ({ ...current, time: event.target.value }))}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2 md:col-span-2">
+                      <Label htmlFor="event-description">Description</Label>
+                      <Input
+                        id="event-description"
+                        value={form.description}
+                        onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
+                        placeholder="Optional note"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-2 md:col-span-2 sm:flex-row">
+                      <Button type="submit" className="gap-2" disabled={submitting}>
+                        <Plus className="h-4 w-4" />
+                        {submitting ? "Saving..." : "Save Schedule"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setShowAddForm(false)
+                          setForm(defaultForm)
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
                 )}
+
+                <Tabs value={activeFilter} onValueChange={(value) => setActiveFilter(value as EventFilter)}>
+                  <div className="mb-3 flex justify-end">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => setShowAddForm((current) => !current)}
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add Schedule
+                    </Button>
+                  </div>
+                  {focusedDate && (
+                    <div className="mb-3 flex flex-col gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+                      <span>
+                        Showing events for {focusedDate.toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 justify-start px-2 text-xs sm:justify-center"
+                        onClick={() => {
+                          setFocusedDate(undefined)
+                          setCurrentPage(1)
+                        }}
+                      >
+                        Show all upcoming
+                      </Button>
+                    </div>
+                  )}
+                  <div className="overflow-x-auto pb-3">
+                    <TabsList className="inline-flex h-9 w-full min-w-max items-center justify-start rounded-lg bg-muted p-1 text-muted-foreground">
+                      <TabsTrigger value="all" className="whitespace-nowrap">All Events</TabsTrigger>
+                      <TabsTrigger value="watering" className="whitespace-nowrap">Watering</TabsTrigger>
+                      <TabsTrigger value="fertilizing" className="whitespace-nowrap">Fertilizing</TabsTrigger>
+                      <TabsTrigger value="maintenance" className="whitespace-nowrap">Maintenance</TabsTrigger>
+                      <TabsTrigger value="alert" className="whitespace-nowrap">Alerts</TabsTrigger>
+                    </TabsList>
+                  </div>
+
+                  <TabsContent value={activeFilter} className="mt-4">
+                    <div className="max-h-[430px] overflow-y-auto pr-2">
+                      {renderEventList(paginatedEvents)}
+                    </div>
+                    <div className="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-xs text-muted-foreground">
+                        Showing {filteredEvents.length === 0 ? 0 : (currentPage - 1) * eventsPerPage + 1}
+                        {" - "}
+                        {Math.min(currentPage * eventsPerPage, filteredEvents.length)} of {filteredEvents.length} events
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={currentPage <= 1}
+                          onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                        >
+                          Previous
+                        </Button>
+                        <span className="min-w-16 text-center text-xs text-muted-foreground">
+                          {currentPage} / {totalPages}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={currentPage >= totalPages}
+                          onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    </div>
+                  </TabsContent>
+                </Tabs>
               </CardContent>
             </Card>
           </div>
         </div>
-
-        <Card>
-          <CardHeader className="space-y-1 pb-4">
-            <CardTitle className="text-lg md:text-xl">Upcoming Events</CardTitle>
-            <CardDescription className="text-xs md:text-sm">View all scheduled events for the next 30 days</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <Tabs defaultValue="all">
-              <div className="overflow-x-auto pb-3">
-                <TabsList className="inline-flex h-9 items-center justify-start rounded-lg bg-muted p-1 text-muted-foreground w-full min-w-max">
-                  <TabsTrigger value="all" className="whitespace-nowrap">
-                    All Events
-                  </TabsTrigger>
-                  <TabsTrigger value="watering" className="whitespace-nowrap">
-                    Watering
-                  </TabsTrigger>
-                  <TabsTrigger value="fertilizing" className="whitespace-nowrap">
-                    Fertilizing
-                  </TabsTrigger>
-                  <TabsTrigger value="alerts" className="whitespace-nowrap">
-                    Alerts
-                  </TabsTrigger>
-                  <TabsTrigger value="maintenance" className="whitespace-nowrap">
-                    Maintenance
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-              <TabsContent value="all" className="mt-4">
-                <div className="space-y-3">
-                  {events.map((event, index) => (
-                    <div key={index} className="flex flex-wrap items-start gap-2 rounded-lg border p-3">
-                      <div
-                        className={cn(
-                          "rounded-full p-2 shrink-0",
-                          event.type === "watering" && "bg-blue-100 dark:bg-blue-900",
-                          event.type === "fertilizing" && "bg-green-100 dark:bg-green-900",
-                          event.type === "alert" && "bg-red-100 dark:bg-red-900",
-                          event.type === "maintenance" && "bg-purple-100 dark:bg-purple-900",
-                          event.type === "harvest" && "bg-amber-100 dark:bg-amber-900",
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "h-4 w-4",
-                            event.type === "watering" && "text-blue-500",
-                            event.type === "fertilizing" && "text-green-500",
-                            event.type === "alert" && "text-red-500",
-                            event.type === "maintenance" && "text-purple-500",
-                            event.type === "harvest" && "text-amber-500",
-                          )}
-                        />
-                      </div>
-                      <div className="grid gap-1 flex-1 min-w-[120px]">
-                        <h3 className="font-medium text-sm">{event.title}</h3>
-                        <p className="text-xs text-muted-foreground">
-                          {event.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                        </p>
-                      </div>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "ml-auto text-xs",
-                          event.type === "watering" && "border-blue-500 text-blue-500",
-                          event.type === "fertilizing" && "border-green-500 text-green-500",
-                          event.type === "alert" && "border-red-500 text-red-500",
-                          event.type === "maintenance" && "border-purple-500 text-purple-500",
-                          event.type === "harvest" && "border-amber-500 text-amber-500",
-                        )}
-                      >
-                        {event.type.charAt(0).toUpperCase() + event.type.slice(1)}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </TabsContent>
-              <TabsContent value="watering" className="mt-4">
-                <div className="space-y-3">
-                  {events
-                    .filter((event) => event.type === "watering")
-                    .map((event, index) => (
-                      <div key={index} className="flex flex-wrap items-start gap-2 rounded-lg border p-3">
-                        <div className="rounded-full p-2 bg-blue-100 dark:bg-blue-900 shrink-0">
-                          <div className="h-4 w-4 text-blue-500" />
-                        </div>
-                        <div className="grid gap-1 flex-1 min-w-[120px]">
-                          <h3 className="font-medium text-sm">{event.title}</h3>
-                          <p className="text-xs text-muted-foreground">
-                            {event.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                          </p>
-                        </div>
-                        <Badge variant="outline" className="ml-auto text-xs border-blue-500 text-blue-500">
-                          Watering
-                        </Badge>
-                      </div>
-                    ))}
-                </div>
-              </TabsContent>
-              <TabsContent value="fertilizing" className="mt-4">
-                <div className="space-y-3">
-                  {events
-                    .filter((event) => event.type === "fertilizing")
-                    .map((event, index) => (
-                      <div key={index} className="flex flex-wrap items-start gap-2 rounded-lg border p-3">
-                        <div className="rounded-full p-2 bg-green-100 dark:bg-green-900 shrink-0">
-                          <div className="h-4 w-4 text-green-500" />
-                        </div>
-                        <div className="grid gap-1 flex-1 min-w-[120px]">
-                          <h3 className="font-medium text-sm">{event.title}</h3>
-                          <p className="text-xs text-muted-foreground">
-                            {event.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                          </p>
-                        </div>
-                        <Badge variant="outline" className="ml-auto text-xs border-green-500 text-green-500">
-                          Fertilizing
-                        </Badge>
-                      </div>
-                    ))}
-                </div>
-              </TabsContent>
-              <TabsContent value="alerts" className="mt-4">
-                <div className="space-y-3">
-                  {events
-                    .filter((event) => event.type === "alert")
-                    .map((event, index) => (
-                      <div key={index} className="flex flex-wrap items-start gap-2 rounded-lg border p-3">
-                        <div className="rounded-full p-2 bg-red-100 dark:bg-red-900 shrink-0">
-                          <div className="h-4 w-4 text-red-500" />
-                        </div>
-                        <div className="grid gap-1 flex-1 min-w-[120px]">
-                          <h3 className="font-medium text-sm">{event.title}</h3>
-                          <p className="text-xs text-muted-foreground">
-                            {event.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                          </p>
-                        </div>
-                        <Badge variant="outline" className="ml-auto text-xs border-red-500 text-red-500">
-                          Alert
-                        </Badge>
-                      </div>
-                    ))}
-                </div>
-              </TabsContent>
-              <TabsContent value="maintenance" className="mt-4">
-                <div className="space-y-3">
-                  {events
-                    .filter((event) => event.type === "maintenance")
-                    .map((event, index) => (
-                      <div key={index} className="flex flex-wrap items-start gap-2 rounded-lg border p-3">
-                        <div className="rounded-full p-2 bg-purple-100 dark:bg-purple-900 shrink-0">
-                          <div className="h-4 w-4 text-purple-500" />
-                        </div>
-                        <div className="grid gap-1 flex-1 min-w-[120px]">
-                          <h3 className="font-medium text-sm">{event.title}</h3>
-                          <p className="text-xs text-muted-foreground">
-                            {event.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                          </p>
-                        </div>
-                        <Badge variant="outline" className="ml-auto text-xs border-purple-500 text-purple-500">
-                          Maintenance
-                        </Badge>
-                      </div>
-                    ))}
-                </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
       </div>
     </div>
   )

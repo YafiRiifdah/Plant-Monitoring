@@ -89,7 +89,7 @@ export default function DashboardSensorCards() {
     }
 
     loadInitialValues().catch((error) => {
-      console.error("Error loading dashboard sensor values:", error)
+      console.warn("Unable to load dashboard sensor values:", error)
     })
   }, [])
 

@@ -51,6 +51,25 @@ export interface ActivityLog {
   created_at: string
 }
 
+export type CalendarEventType = "watering" | "fertilizing" | "maintenance" | "harvest" | "alert" | "other"
+
+export interface CalendarEvent {
+  id: string | number
+  title: string
+  type: CalendarEventType
+  description?: string | null
+  scheduled_at: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CalendarEventInput {
+  title: string
+  type: CalendarEventType
+  description?: string
+  scheduled_at: string
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BACKEND_URL}/api${path}`, {
     ...init,
@@ -91,6 +110,30 @@ export function getSensorLogs(type: SensorType) {
 
 export function getActivityLogs(limit = 20) {
   return apiFetch<ActivityLog[]>(`/activity-logs?limit=${limit}`)
+}
+
+export function getCalendarEvents() {
+  return apiFetch<CalendarEvent[]>("/calendar-events")
+}
+
+export function createCalendarEvent(data: CalendarEventInput) {
+  return apiFetch<CalendarEvent>("/calendar-events", {
+    method: "POST",
+    body: JSON.stringify(data),
+  })
+}
+
+export function updateCalendarEvent(id: string | number, data: Partial<CalendarEventInput>) {
+  return apiFetch<CalendarEvent>(`/calendar-events/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  })
+}
+
+export function deleteCalendarEvent(id: string | number) {
+  return apiFetch<{ success: boolean }>(`/calendar-events/${id}`, {
+    method: "DELETE",
+  })
 }
 
 export function updateDeviceControl(

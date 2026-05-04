@@ -70,7 +70,7 @@ export default function SensorHistoryTable({ type }: SensorHistoryTableProps) {
         const logs = await getSensorLogs(type)
         if (!ignore) setData(logs)
       } catch (error) {
-        console.error(`Error fetching ${type} history:`, error)
+        console.warn(`Unable to fetch ${type} history:`, error)
         if (!ignore) setData([])
       } finally {
         if (!ignore) setLoading(false)

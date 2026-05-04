@@ -77,7 +77,7 @@ export default function HistoricalDataTable({ type }: HistoricalDataTableProps) 
         const logs = await getSensorLogs(type)
         if (!ignore) setData(logs)
       } catch (error) {
-        console.error(`Error fetching ${type} historical data:`, error)
+        console.warn(`Unable to fetch ${type} historical data:`, error)
         if (!ignore) setData([])
       } finally {
         if (!ignore) setLoading(false)
