@@ -2,12 +2,17 @@ async function triggerActuator({ supabase, mqttClient, deviceId, state, reason }
   try {
     const { data: currentDevice, error: readError } = await supabase
       .from('device_controls')
-      .select('is_on')
+      .select('is_on, mode')
       .eq('id', deviceId)
       .single();
 
     if (readError) {
       console.error(`❌ Gagal baca device_controls (${deviceId}):`, readError.message);
+      return;
+    }
+
+    if (currentDevice?.mode !== 'auto') {
+      console.log(`[AUTO SKIP] ${deviceId} is in manual mode. Automation ignored (${reason}).`);
       return;
     }
 
