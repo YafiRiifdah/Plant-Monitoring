@@ -1,4 +1,4 @@
-// This file would contain the actual MainFlux API integration
+// This file would contain the actual MainFlux API integration.
 
 interface SensorData {
   temperature: number

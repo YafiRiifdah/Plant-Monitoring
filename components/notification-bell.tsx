@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react"
 import { AlertTriangle, Bell, CheckCircle2, Info, XCircle } from "lucide-react"
-import { io } from "socket.io-client"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
-import { BACKEND_URL, getActivityLogs, type ActivityLog } from "@/lib/backend"
+import { getActivityLogs, type ActivityLog } from "@/lib/backend"
+import { getRealtimeSocket } from "@/lib/realtime-socket"
 
 interface AlertNotificationPayload {
   deviceId: string
@@ -70,13 +70,11 @@ export default function NotificationBell() {
   }, [])
 
   useEffect(() => {
-    const socket = io(BACKEND_URL, {
-      transports: ["websocket", "polling"],
-    })
+    const socket = getRealtimeSocket()
 
-    socket.on("connect", () => setConnected(true))
-    socket.on("disconnect", () => setConnected(false))
-    socket.on("alert_notification", (payload: AlertNotificationPayload) => {
+    const handleConnect = () => setConnected(true)
+    const handleDisconnect = () => setConnected(false)
+    const handleAlertNotification = (payload: AlertNotificationPayload) => {
       setNotifications((current) => [
         {
           ...payload,
@@ -85,10 +83,18 @@ export default function NotificationBell() {
         },
         ...current,
       ].slice(0, maxNotifications))
-    })
+    }
+
+    setConnected(socket.connected)
+    socket.on("connect", handleConnect)
+    socket.on("disconnect", handleDisconnect)
+    socket.on("alert_notification", handleAlertNotification)
+    socket.connect()
 
     return () => {
-      socket.disconnect()
+      socket.off("connect", handleConnect)
+      socket.off("disconnect", handleDisconnect)
+      socket.off("alert_notification", handleAlertNotification)
     }
   }, [])
 
