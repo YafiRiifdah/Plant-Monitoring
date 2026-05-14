@@ -11,6 +11,10 @@ const SENSOR_TOPICS = {
 const DEVICE_STATUS_TOPICS = {
   'greenhouse/led': 'lighting',
   'greenhouse/status': 'lighting',
+  'greenhouse/lighting': 'lighting',
+  'greenhouse/status/lighting': 'lighting',
+  'greenhouse/shading': 'shading',
+  'greenhouse/status/shading': 'shading',
   'greenhouse/cooling': 'cooling',
   'greenhouse/status/cooling': 'cooling',
   'greenhouse/irrigation': 'irrigation',
@@ -305,21 +309,83 @@ async function handleMqttMessage({
     }
   }
 
-  if (type === 'light') {
-    if (value < 200 && canSendAlert('light_low')) {
-      await sendAlert(io, {
-        deviceId: 'system',
-        type,
-        value,
-        level: 'warning',
-      }, { supabase });
-    } else if (value >= 200 && canSendAlert('light_ok')) {
-      await sendAlert(io, {
-        deviceId: 'system',
-        type,
-        value,
-        level: 'info',
-      }, { supabase });
+  if (type === 'light' && config.mode === 'auto') {
+    if (value < config.min_threshold) {
+      await triggerActuator({
+        supabase,
+        mqttClient,
+        deviceId: 'lighting',
+        state: 'ON',
+        reason: 'Cahaya Rendah',
+      });
+
+      await triggerActuator({
+        supabase,
+        mqttClient,
+        deviceId: 'shading',
+        state: 'OFF',
+        reason: 'Cahaya Rendah',
+      });
+
+      if (canSendAlert('light_low')) {
+        await sendAlert(io, {
+          deviceId: 'lighting',
+          type,
+          value,
+          level: 'warning',
+        }, { supabase });
+      }
+    } else if (value > config.max_threshold) {
+      await triggerActuator({
+        supabase,
+        mqttClient,
+        deviceId: 'shading',
+        state: 'ON',
+        reason: 'Cahaya Terlalu Tinggi',
+      });
+
+      await triggerActuator({
+        supabase,
+        mqttClient,
+        deviceId: 'lighting',
+        state: 'OFF',
+        reason: 'Cahaya Terlalu Tinggi',
+      });
+
+      if (canSendAlert('light_high')) {
+        await sendAlert(io, {
+          deviceId: 'shading',
+          type,
+          value,
+          level: 'warning',
+          message: `Cahaya terlalu tinggi (${value} lux). Bahaya: Tanaman dapat mengalami stres panas. Solusi: Sistem mengaktifkan shading untuk mengurangi paparan cahaya.`,
+        }, { supabase });
+      }
+    } else {
+      await triggerActuator({
+        supabase,
+        mqttClient,
+        deviceId: 'lighting',
+        state: 'OFF',
+        reason: 'Cahaya Normal',
+      });
+
+      await triggerActuator({
+        supabase,
+        mqttClient,
+        deviceId: 'shading',
+        state: 'OFF',
+        reason: 'Cahaya Normal',
+      });
+
+      if (canSendAlert('light_ok')) {
+        await sendAlert(io, {
+          deviceId: 'system',
+          type,
+          value,
+          level: 'success',
+        }, { supabase });
+      }
     }
   }
 }
