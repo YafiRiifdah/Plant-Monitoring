@@ -79,16 +79,22 @@ const setupDeviceRoutes = (supabase, mqttClient) => {
     // 3. Update Ambang Batas Sensor (Threshold)
     router.patch('/sensors/:id/threshold', async (req, res) => {
         const { id } = req.params;
-        const { min_threshold, max_threshold, is_active } = req.body;
+        const { min_threshold, max_threshold, is_active, mode } = req.body;
+
+        const updateData = {};
+        if (min_threshold !== undefined) updateData.min_threshold = min_threshold;
+        if (max_threshold !== undefined) updateData.max_threshold = max_threshold;
+        if (is_active !== undefined) updateData.is_active = is_active;
+        if (mode !== undefined) updateData.mode = mode;
 
         const { error } = await supabase
             .from('sensor_configs')
-            .update({ min_threshold, max_threshold, is_active })
+            .update(updateData)
             .eq('id', id);
 
         if (!error) {
             console.log(`⚙️ [CONFIG UPDATE] Threshold ${id} diperbarui: Min ${min_threshold}, Max ${max_threshold}`);
-            res.json({ success: true, message: `Threshold ${id} diperbarui` });
+            res.json({ success: true, message: `Konfigurasi sensor ${id} diperbarui` });
         } else {
             res.status(500).json({ error: error.message });
         }
