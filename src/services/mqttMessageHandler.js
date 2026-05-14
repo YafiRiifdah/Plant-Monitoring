@@ -42,6 +42,45 @@ function rememberLatestSensorValue({ type, value, unit }) {
   };
 }
 
+async function getSensorConfig(supabase, type) {
+  const { data, error } = await supabase
+    .from('sensor_configs')
+    .select('*')
+    .eq('id', type)
+    .single();
+
+  if (error) {
+    console.error(`[SENSOR CONFIG] Failed to fetch ${type}:`, error.message);
+    return null;
+  }
+
+  return data;
+}
+
+function isAutoSensorActive(config) {
+  return config && config.is_active && config.mode === 'auto';
+}
+
+async function isTemperatureRequestingCooling(supabase) {
+  const latestTemperature = latestSensorValues.temperature;
+  if (!latestTemperature) return false;
+
+  const temperatureConfig = await getSensorConfig(supabase, 'temperature');
+  if (!isAutoSensorActive(temperatureConfig)) return false;
+
+  return latestTemperature.value > temperatureConfig.max_threshold;
+}
+
+async function isHumidityRequestingCooling(supabase) {
+  const latestHumidity = latestSensorValues.humidity;
+  if (!latestHumidity) return false;
+
+  const humidityConfig = await getSensorConfig(supabase, 'humidity');
+  if (!isAutoSensorActive(humidityConfig)) return false;
+
+  return latestHumidity.value > humidityConfig.max_threshold;
+}
+
 async function flushLatestSensorValues(supabase) {
   const rows = Object.values(latestSensorValues)
     .filter((sensor) => sensor.dirty)
@@ -140,16 +179,7 @@ async function handleMqttMessage({
   io.emit('sensor_update', { type, value, unit });
   rememberLatestSensorValue({ type, value, unit });
 
-  const { data: config, error: configError } = await supabase
-    .from('sensor_configs')
-    .select('*')
-    .eq('id', type)
-    .single();
-
-  if (configError) {
-    console.error(`[SENSOR CONFIG] Failed to fetch ${type}:`, configError.message);
-    return;
-  }
+  const config = await getSensorConfig(supabase, type);
 
   if (!config || !config.is_active) return;
 
@@ -210,13 +240,17 @@ async function handleMqttMessage({
         }, { supabase });
       }
     } else if (value < config.min_threshold) {
-      await triggerActuator({
-        supabase,
-        mqttClient,
-        deviceId: 'cooling',
-        state: 'OFF',
-        reason: 'Suhu Stabil',
-      });
+      if (await isHumidityRequestingCooling(supabase)) {
+        console.log('[AUTO HOLD] Cooling stays ON because humidity is still high.');
+      } else {
+        await triggerActuator({
+          supabase,
+          mqttClient,
+          deviceId: 'cooling',
+          state: 'OFF',
+          reason: 'Suhu Stabil',
+        });
+      }
 
       if (canSendAlert('temperature_ok')) {
         await sendAlert(io, {
@@ -229,13 +263,46 @@ async function handleMqttMessage({
     }
   }
 
-  if (type === 'humidity' && value > 85 && canSendAlert('humidity_high')) {
-    await sendAlert(io, {
-      deviceId: 'system',
-      type,
-      value,
-      level: 'warning',
-    }, { supabase });
+  if (type === 'humidity' && config.mode === 'auto') {
+    if (value > config.max_threshold) {
+      await triggerActuator({
+        supabase,
+        mqttClient,
+        deviceId: 'cooling',
+        state: 'ON',
+        reason: 'Kelembapan Udara Tinggi',
+      });
+
+      if (canSendAlert('humidity_high')) {
+        await sendAlert(io, {
+          deviceId: 'cooling',
+          type,
+          value,
+          level: 'warning',
+        }, { supabase });
+      }
+    } else if (value < config.min_threshold) {
+      if (await isTemperatureRequestingCooling(supabase)) {
+        console.log('[AUTO HOLD] Cooling stays ON because temperature is still high.');
+      } else {
+        await triggerActuator({
+          supabase,
+          mqttClient,
+          deviceId: 'cooling',
+          state: 'OFF',
+          reason: 'Kelembapan Udara Normal',
+        });
+      }
+
+      if (canSendAlert('humidity_ok')) {
+        await sendAlert(io, {
+          deviceId: 'cooling',
+          type,
+          value,
+          level: 'success',
+        }, { supabase });
+      }
+    }
   }
 
   if (type === 'light') {

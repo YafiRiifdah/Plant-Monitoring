@@ -22,8 +22,8 @@ const generateMessage = (type, level, value, customMessage) => {
     humidity: {
       label: 'Kelembapan Udara',
       unit: '%',
-      warning: `Udara terlalu lembap (${value}%). Bahaya: Risiko pertumbuhan jamur & bakteri tinggi. Solusi: Harap buka ventilasi greenhouse secara manual.`,
-      success: `Kelembapan udara normal (${value}%). Risiko hama penyakit berkurang.`,
+      warning: `Udara terlalu lembap (${value}%). Bahaya: Risiko pertumbuhan jamur & bakteri tinggi. Solusi: Sistem menyalakan cooling fan untuk membantu sirkulasi udara.`,
+      success: `Kelembapan udara normal (${value}%). Cooling fan dapat dimatikan jika suhu juga sudah aman.`,
       info: `Info Kelembapan Udara: ${value}%.`,
     },
     light: {
