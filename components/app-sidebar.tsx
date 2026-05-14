@@ -20,6 +20,7 @@ import {
   ChevronDown,
   Gauge,
   Zap,
+  Activity,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -117,6 +118,11 @@ const routes = [
     href: "/history",
     icon: History,
     title: "History",
+  },
+  {
+    href: "/activity",
+    icon: Activity,
+    title: "Activity Logs",
   },
   {
     href: "/calendar",
