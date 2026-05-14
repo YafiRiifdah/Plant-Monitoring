@@ -148,7 +148,7 @@ export function updateDeviceControl(
 
 export function updateSensorThreshold(
   id: SensorType,
-  data: { min_threshold: number; max_threshold: number; is_active: boolean },
+  data: { min_threshold: number; max_threshold: number; is_active: boolean; mode?: ControlMode },
 ) {
   return apiFetch<{ success: boolean; message: string }>(`/sensors/${id}/threshold`, {
     method: "PATCH",

@@ -9,6 +9,7 @@ import {
   getInitialState,
   getSensorLogs,
   updateSensorThreshold,
+  type ControlMode,
   type SensorConfig,
   type SensorType,
 } from "@/lib/backend"
@@ -151,6 +152,7 @@ export default function SensorControlPage() {
       min_threshold: state.minThreshold ?? 0,
       max_threshold: state.maxThreshold ?? 0,
       is_active: state.isActive,
+      mode: state.mode,
     })
   }
 
@@ -171,14 +173,24 @@ export default function SensorControlPage() {
     }
   }
 
-  const toggleMode = (
+  const toggleMode = async (
+    id: SensorType,
     currentState: SensorState,
     setState: (state: SensorState) => void
   ) => {
-    setState({
+    const nextState = {
       ...currentState,
-      mode: currentState.mode === "auto" ? "manual" : "auto",
-    })
+      mode: (currentState.mode === "auto" ? "manual" : "auto") as ControlMode,
+    }
+    setState(nextState)
+
+    try {
+      await saveSensorConfig(id, nextState)
+    } catch (error) {
+      console.error(`Error updating ${id} mode:`, error)
+      setState(currentState)
+      toast.error(error instanceof Error ? error.message : `Failed to update ${id} mode`)
+    }
   }
 
   const updateThreshold = async (
@@ -309,7 +321,7 @@ export default function SensorControlPage() {
             unit="°C"
             state={temperatureSensor}
             onToggle={() => toggleSensor("temperature", temperatureSensor, setTemperatureSensor)}
-            onModeChange={() => toggleMode(temperatureSensor, setTemperatureSensor)}
+            onModeChange={() => toggleMode("temperature", temperatureSensor, setTemperatureSensor)}
             onThresholdChange={(type, value) =>
               updateThreshold("temperature", type, value, temperatureSensor, setTemperatureSensor)
             }
@@ -327,7 +339,7 @@ export default function SensorControlPage() {
             unit="%"
             state={humiditySensor}
             onToggle={() => toggleSensor("humidity", humiditySensor, setHumiditySensor)}
-            onModeChange={() => toggleMode(humiditySensor, setHumiditySensor)}
+            onModeChange={() => toggleMode("humidity", humiditySensor, setHumiditySensor)}
             onThresholdChange={(type, value) =>
               updateThreshold("humidity", type, value, humiditySensor, setHumiditySensor)
             }
@@ -345,7 +357,7 @@ export default function SensorControlPage() {
             unit="%"
             state={soilMoistureSensor}
             onToggle={() => toggleSensor("soil", soilMoistureSensor, setSoilMoistureSensor)}
-            onModeChange={() => toggleMode(soilMoistureSensor, setSoilMoistureSensor)}
+            onModeChange={() => toggleMode("soil", soilMoistureSensor, setSoilMoistureSensor)}
             onThresholdChange={(type, value) =>
               updateThreshold("soil", type, value, soilMoistureSensor, setSoilMoistureSensor)
             }
@@ -363,7 +375,7 @@ export default function SensorControlPage() {
             unit="lux"
             state={lightSensor}
             onToggle={() => toggleSensor("light", lightSensor, setLightSensor)}
-            onModeChange={() => toggleMode(lightSensor, setLightSensor)}
+            onModeChange={() => toggleMode("light", lightSensor, setLightSensor)}
             onThresholdChange={(type, value) =>
               updateThreshold("light", type, value, lightSensor, setLightSensor)
             }
