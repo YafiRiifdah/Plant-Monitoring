@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { Droplets, Leaf, Sun, Thermometer } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { getSensorLogs, type SensorLog, type SensorType } from "@/lib/backend"
 import { useRealtimeSensors } from "@/hooks/use-realtime-sensors"
+import { getSensorAlertInfo, type SensorStatus } from "@/lib/sensor-alert"
 
 interface SensorDetailCurrentCardProps {
   type: SensorType
@@ -25,10 +27,15 @@ function formatValue(value: number, unit: string) {
   return unit === "lux" ? `${rounded}` : `${rounded}${unit}`
 }
 
-function getStatusLabel(value: number, min: number, max: number) {
-  if (value < min) return "Below optimal"
-  if (value > max) return "Above optimal"
-  return "Within optimal"
+function getStatusBadgeClass(status: SensorStatus) {
+  switch (status) {
+    case "normal":
+      return "border-green-500 text-green-500"
+    case "warning":
+      return "border-amber-500 text-amber-500"
+    case "critical":
+      return "border-red-500 text-red-500"
+  }
 }
 
 function getProgress(value: number, min: number, max: number) {
@@ -102,6 +109,7 @@ export default function SensorDetailCurrentCard({
 
   const value = currentValue ?? 0
   const stats = useMemo(() => getStats(logs, currentValue), [logs, currentValue])
+  const alertInfo = getSensorAlertInfo(value, min, max)
   const progress = getProgress(value, min, max)
   const circumference = 251.2
   const strokeDashoffset = circumference - (progress / 100) * circumference
@@ -147,7 +155,9 @@ export default function SensorDetailCurrentCard({
             <Icon className={`h-8 w-8 ${colorClassName}`} />
             <span className="text-4xl font-bold">{formatValue(value, unit)}</span>
             {unit === "lux" && <span className="text-sm text-muted-foreground">lux</span>}
-            <span className="text-sm text-muted-foreground">{getStatusLabel(value, min, max)}</span>
+            <Badge variant="outline" className={`mt-2 ${getStatusBadgeClass(alertInfo.status)}`}>
+              {alertInfo.label}
+            </Badge>
           </div>
         </div>
         <div className="mt-6 grid w-full max-w-sm grid-cols-3 gap-2 text-center">

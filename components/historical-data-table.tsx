@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { getSensorLogs, type SensorLog, type SensorType } from "@/lib/backend"
+import { getSensorStatus, getSensorStatusColor, getSensorStatusLabel } from "@/lib/sensor-alert"
 
 interface HistoricalDataTableProps {
   type: SensorType
@@ -31,25 +32,9 @@ const sensorMeta: Record<
   light: { unit: "lux", min: 400, max: 1000 },
 }
 
-function getStatus(type: SensorType, value: number): "normal" | "warning" | "critical" {
+function getStatus(type: SensorType, value: number) {
   const meta = sensorMeta[type]
-
-  if (value < meta.min) return "critical"
-  if (value > meta.max) return "warning"
-  return "normal"
-}
-
-function getStatusColor(status: string) {
-  switch (status) {
-    case "normal":
-      return "text-green-500"
-    case "warning":
-      return "text-amber-500"
-    case "critical":
-      return "text-red-500"
-    default:
-      return ""
-  }
+  return getSensorStatus(value, meta.min, meta.max)
 }
 
 function formatDateTime(date: string) {
@@ -168,8 +153,8 @@ export default function HistoricalDataTable({ type }: HistoricalDataTableProps) 
                       <TableRow key={row.id ?? `${row.created_at}-${index}`}>
                         <TableCell>{formatDateTime(row.created_at)}</TableCell>
                         <TableCell>{Number(row.value.toFixed(1))}</TableCell>
-                        <TableCell className={getStatusColor(status)}>
-                          {status.charAt(0).toUpperCase() + status.slice(1)}
+                        <TableCell className={getSensorStatusColor(status)}>
+                          {getSensorStatusLabel(status)}
                         </TableCell>
                       </TableRow>
                     )

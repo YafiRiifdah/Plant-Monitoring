@@ -5,8 +5,7 @@ import { Droplets, Gauge, Sun, Thermometer } from "lucide-react"
 import SensorCard from "@/components/sensor-card"
 import { getSensorLogs, type SensorType } from "@/lib/backend"
 import { useRealtimeSensors } from "@/hooks/use-realtime-sensors"
-
-type SensorStatus = "normal" | "warning" | "critical"
+import { getSensorStatus } from "@/lib/sensor-alert"
 
 const sensorMeta: Record<
   SensorType,
@@ -51,12 +50,6 @@ const sensorMeta: Record<
     icon: Sun,
     color: "text-yellow-500",
   },
-}
-
-function getStatus(value: number, min: number, max: number): SensorStatus {
-  if (value < min) return "critical"
-  if (value > max) return "warning"
-  return "normal"
 }
 
 function getChangeText(value: number, min: number, max: number, unit: string) {
@@ -110,7 +103,7 @@ export default function DashboardSensorCards() {
       {(Object.keys(sensorMeta) as SensorType[]).map((type) => {
         const meta = sensorMeta[type]
         const value = values[type] ?? 0
-        const status = getStatus(value, meta.min, meta.max)
+        const status = getSensorStatus(value, meta.min, meta.max)
 
         return (
           <SensorCard

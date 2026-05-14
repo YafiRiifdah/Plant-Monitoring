@@ -13,6 +13,7 @@ import {
   type SensorType,
 } from "@/lib/backend"
 import { useRealtimeSensors } from "@/hooks/use-realtime-sensors"
+import { getSensorStatus } from "@/lib/sensor-alert"
 
 interface SensorState {
   isActive: boolean
@@ -222,17 +223,6 @@ export default function SensorControlPage() {
     }, 2000)
   }
 
-  const getSensorStatus = (
-    value: number,
-    min?: number,
-    max?: number
-  ): "normal" | "warning" | "critical" => {
-    if (!min || !max) return "normal"
-    if (value < min) return "critical"
-    if (value > max) return "warning"
-    return "normal"
-  }
-
   return (
     <div className="flex flex-col w-full">
       <div className="flex flex-col gap-4 p-4 md:p-6">
@@ -258,8 +248,8 @@ export default function SensorControlPage() {
             iconColor="text-red-500"
             status={getSensorStatus(
               temperatureSensor.currentValue,
-              temperatureSensor.minThreshold,
-              temperatureSensor.maxThreshold
+              temperatureSensor.minThreshold ?? 0,
+              temperatureSensor.maxThreshold ?? 0
             )}
           />
           <SensorStatusOverview
@@ -273,8 +263,8 @@ export default function SensorControlPage() {
             iconColor="text-blue-500"
             status={getSensorStatus(
               humiditySensor.currentValue,
-              humiditySensor.minThreshold,
-              humiditySensor.maxThreshold
+              humiditySensor.minThreshold ?? 0,
+              humiditySensor.maxThreshold ?? 0
             )}
           />
           <SensorStatusOverview
@@ -288,8 +278,8 @@ export default function SensorControlPage() {
             iconColor="text-amber-500"
             status={getSensorStatus(
               soilMoistureSensor.currentValue,
-              soilMoistureSensor.minThreshold,
-              soilMoistureSensor.maxThreshold
+              soilMoistureSensor.minThreshold ?? 0,
+              soilMoistureSensor.maxThreshold ?? 0
             )}
           />
           <SensorStatusOverview
@@ -303,8 +293,8 @@ export default function SensorControlPage() {
             iconColor="text-yellow-500"
             status={getSensorStatus(
               lightSensor.currentValue,
-              lightSensor.minThreshold,
-              lightSensor.maxThreshold
+              lightSensor.minThreshold ?? 0,
+              lightSensor.maxThreshold ?? 0
             )}
           />
         </div>
