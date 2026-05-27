@@ -1,4 +1,4 @@
-const DEFAULT_BACKEND_URL = "https://pa-greenhouse-be-production.up.railway.app"
+const DEFAULT_BACKEND_URL = "https://plant-monitoring-be-lgyvr.ondigitalocean.app"
 
 export const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL?.replace(/\/$/, "") || DEFAULT_BACKEND_URL
